@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { EvolutionTree } from './components/EvolutionTree'
-import { IvPanel } from './components/IvPanel'
-import { IvSection } from './components/IvSection'
+import { IvCard } from './components/IvSection'
 import { MovesetSection, type TypeRank } from './components/MovesetSection'
 import { NameInput } from './components/NameInput'
 import { TierTable } from './components/TierTable'
@@ -288,7 +287,17 @@ export default function App() {
               />
             </div>
 
-            <IvPanel result={result} onIv={openIv} />
+            {data && (
+              <IvCard
+                names={sections}
+                ranker={data.ranker}
+                ivs={result.ivs?.values ?? null}
+                cap={result.ivs?.cap ?? DEFAULT_CAP}
+                searched={result.iv?.find((m) => m.selected)?.name}
+                keyPrefix={`${result.query}|${result.ivs?.values.join('/')}|${result.ivs?.cap}`}
+                open={ivReq}
+              />
+            )}
 
             <div className="card">
               <h2>Evolution tree</h2>
@@ -312,25 +321,6 @@ export default function App() {
                       lists={typeLists}
                       openNonce={moveReq.slug === m.slug ? moveReq.nonce : 0}
                       preset={moveReq.slug === m.slug ? moveReq.type : undefined}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {data && (
-              <div className="card" id="ivspreads-card">
-                <h2>IV spreads</h2>
-                <p className="hint" style={{ margin: '0 0 6px' }}>
-                  Every IV combination for each Pokémon in the line, best first. Expand one to see Great, Ultra and Master League, and raids.
-                </p>
-                <div>
-                  {sections.map((name) => (
-                    <IvSection
-                      key={`${result.query}|${name}`}
-                      name={name}
-                      ranker={data.ranker}
-                      openNonce={ivReq.name === name.toLowerCase() ? ivReq.nonce : 0}
                     />
                   ))}
                 </div>

@@ -9,7 +9,7 @@ Look up Pokémon GO tier rankings (from [GO Hub](https://db.pokemongohub.net)) a
 - PvE (raid attacker) IV rank
 - Evolution tree with forms
 - Best PvE movesets vs neutral or type-weak bosses
-- All 4096 IV spreads per league and for raids, with an IV finder
+- All 4096 IV spreads per league and for raids, with your IVs highlighted and an IV finder
 - Shareable links (search is kept in the URL)
 
 ## Run it
