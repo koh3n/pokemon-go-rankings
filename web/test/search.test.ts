@@ -28,7 +28,7 @@ describe('search matches Python', () => {
         const got = JSON.parse(JSON.stringify(run()))
         for (const m of got.iv ?? []) delete m.raid
         for (const rows of Object.values(got.rankings) as { mode: string; iv?: unknown }[][])
-          for (const r of rows) if (/^(Raid Attacker|\w+-type)$/.test(r.mode)) delete r.iv
+          for (const r of rows) if (/^(Raid Attacker|\w+-type( Max Attacker)?)$/.test(r.mode)) delete r.iv
         expect(strip(got)).toEqual(strip(s.result))
       }
     })
@@ -43,5 +43,27 @@ describe('raid IV ranks in search results', () => {
   it('fill the IV column of raid type lists', () => {
     const row = res.rankings.normal.find((r) => r.mode === 'Grass-type' && r.pokemon === 'Venusaur')!
     expect(row.iv).toMatchObject({ rank: 1, percent: 100 })
+  })
+})
+
+describe('IV ranks for Mega and Dynamax forms', () => {
+  // the app's real data: the frozen test copies have no Mega base stats
+  const live = new IvRanker(read('data/cache/iv_data.json') as IvData)
+  const res = runSearch(read('data/all_rankings.json') as Snapshot, live, 'Sableye', 'all', [15, 15, 15], 50)
+
+  it('uses the Mega form\'s own base stats', () => {
+    expect(live.findForm('Mega Sableye')).toMatchObject({ atk: 151, def: 216, sta: 137 })
+    expect(live.findForm('Mega Charizard X')!.id).not.toBe(live.findForm('Mega Charizard Y')!.id)
+    expect(live.findForm('Mega Nothing')).toBeNull()
+  })
+  it('gives Dynamax and Gigantamax the normal form\'s stats', () => {
+    expect(live.findForm('Dynamax Sableye')).toBe(live.findExact('Sableye'))
+    expect(live.findForm('Gigantamax Venusaur')).toBe(live.findExact('Venusaur'))
+  })
+  it('fills the IV column of their rankings', () => {
+    for (const group of ['mega', 'dynamax']) {
+      expect(res.rankings[group].length).toBeGreaterThan(0)
+      for (const r of res.rankings[group]) expect(r.iv, `${r.pokemon} ${r.mode}`).toBeDefined()
+    }
   })
 })

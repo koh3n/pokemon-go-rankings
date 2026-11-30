@@ -48,7 +48,7 @@ function Spreads({
   const [find, setFind] = useState('')
   const [shown, setShown] = useState(PAGE)
 
-  const mon = useMemo(() => ranker.findExact(name), [ranker, name])
+  const mon = useMemo(() => ranker.findForm(name), [ranker, name])
   const rows = useMemo(() => (mon ? (league === 'raid' ? ranker.raidSpreads(mon, cap) : ranker.allSpreads(mon, league, cap)) : []), [ranker, mon, league, cap])
   const filtered = useMemo(() => {
     const m = matcher(find)
@@ -198,7 +198,7 @@ export function IvSection({
   const ref = useRef<HTMLDetailsElement>(null)
   const [opened, setOpened] = useState(false)
   const [cap, setCap] = useState(initialCap)
-  const mon = useMemo(() => ranker.findExact(name), [ranker, name])
+  const mon = useMemo(() => ranker.findForm(name), [ranker, name])
   const ranks = useMemo(() => (mon && ivs ? ranksOf(ranker, mon, ivs, cap) : null), [ranker, mon, ivs, cap])
 
   useEffect(() => {

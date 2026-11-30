@@ -16,6 +16,7 @@ export interface Mon {
 export interface IvData {
   cpm: number[]
   mons: Mon[]
+  megas?: Mon[] // Mega and Primal forms; kept apart so name lookups and evolution lines ignore them
 }
 
 export type LeagueKey = 'great' | 'ultra' | 'master'
@@ -102,12 +103,14 @@ export class IvRanker {
   readonly cpm: number[]
   readonly mons: Mon[]
   private words: [Set<string>, Mon][]
+  private megas: [Set<string>, Mon][]
   private tables = new Map<string, Table>()
 
   constructor(data: IvData) {
     this.cpm = data.cpm
     this.mons = data.mons
     this.words = data.mons.map((m) => [nameWords(m.name), m])
+    this.megas = (data.megas ?? []).map((m) => [nameWords(m.name), m])
   }
 
   /** Match by exact name, Pokédex number (all forms), or unique prefix/substring. */
@@ -152,6 +155,17 @@ export class IvRanker {
     }
     for (const [w, m] of this.words) if (isSubset(q, w)) return m
     return null
+  }
+
+  /**
+   * findExact() that also knows battle forms: Mega and Primal have their own base stats (matched
+   * exactly, so an unknown one gives null); Dynamax and Gigantamax use the normal form's stats.
+   */
+  findForm(name: string): Mon | null {
+    const q = nameWords(name)
+    if (q.has('mega') || q.has('primal'))
+      return this.megas.find(([w]) => w.size === q.size && isSubset(w, q))?.[1] ?? null
+    return this.findExact(name.replace(/\b(dynamax|gigantamax)\b/gi, ' '))
   }
 
   /** The Pokémon plus its relatives, in evolution order. */

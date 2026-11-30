@@ -6,8 +6,8 @@ table, a fixed game constant that is kept from the existing file).
 
     python src/refresh_iv_data.py       # run when new Pokémon are added to the game
 
-Mega, Shadow and Primal entries are skipped (Shadow CP is the same as normal, and the
-others can't battle in PvP). Pokémon are named the way PvPoke names them; the web app
+Shadow entries are skipped (Shadow CP is the same as normal). Mega and Primal forms have their
+own base stats and are saved separately under "megas". Pokémon are named the way PvPoke names them; the web app
 matches GO Hub names to these by their words.
 """
 import json
@@ -38,7 +38,8 @@ def build_data():
     cpm = json.loads(DATA_FILE.read_text(encoding="utf-8"))["cpm"]
     r = requests.get(GAMEMASTER, headers={"User-Agent": USER_AGENT}, timeout=60)
     r.raise_for_status()
-    raw = [g for g in r.json()
+    game = r.json()
+    raw = [g for g in game
            if not ({"mega", "shadow"} & set(g.get("tags") or []))
            and not g["speciesId"].endswith(("_shadow", "_xs", "_xl"))]
     raw.sort(key=lambda g: (g["dex"], "_" in g["speciesId"], g["speciesId"]))
@@ -78,10 +79,20 @@ def build_data():
         sid = g["speciesId"]
         mons.append({"id": ids[sid], "name": name, "atk": b["atk"], "def": b["def"], "sta": b["hp"],
                      "family": [i for i in lines[find(sid)] if i != ids[sid]]})
+    # ids: 1000000*n + dex, so they never collide with the ids above and id % 10000 is still the dex number
+    megas, count = [], {}
+    for g in sorted(game, key=lambda g: (g["dex"], g["speciesId"])):
+        if "mega" not in (g.get("tags") or []) or "shadow" in g["speciesId"]:
+            continue
+        count[g["dex"]] = count.get(g["dex"], 0) + 1
+        b = g["baseStats"]
+        megas.append({"id": 1000000 * count[g["dex"]] + g["dex"], "name": g["speciesName"],
+                      "atk": b["atk"], "def": b["def"], "sta": b["hp"], "family": []})
+
     if len(mons) < 800:
         sys.exit(f"only parsed {len(mons)} Pokémon from PvPoke; the data format may have changed")
-    DATA_FILE.write_text(json.dumps({"cpm": cpm, "mons": mons}, ensure_ascii=False), encoding="utf-8")
-    print(f"saved {len(mons)} Pokémon to {DATA_FILE}")
+    DATA_FILE.write_text(json.dumps({"cpm": cpm, "mons": mons, "megas": megas}, ensure_ascii=False), encoding="utf-8")
+    print(f"saved {len(mons)} Pokémon and {len(megas)} Mega/Primal forms to {DATA_FILE}")
 
 
 if __name__ == "__main__":

@@ -17,7 +17,7 @@ export interface SearchResult extends TierResult {
   iv?: IvMon[]
 }
 
-const RAID_MODE = /^(Raid Attacker|\w+-type)$/ // PvE attacker lists (not Max Battles)
+const RAID_MODE = /^(Raid Attacker|\w+-type( Max Attacker)?)$/ // PvE attacker lists, raids and Max Battles
 const LEAGUE_MODES: Record<string, number> = { 'Great League': 0, 'Ultra League': 1, 'Master League': 2 }
 
 /**
@@ -87,8 +87,8 @@ function addIvs(result: SearchResult, ranker: IvRanker, q: string, ivs: [number,
   const cache = new Map<string, LeagueRank[] | null>()
   const ranksFor = (name: string) => {
     if (!cache.has(name)) {
-      // shadow Pokémon rank like their normal form (findExact ignores "Shadow")
-      const mon = ranker.findExact(name)
+      // shadow Pokémon rank like their normal form ("Shadow" is ignored in names)
+      const mon = ranker.findForm(name)
       cache.set(name, mon ? ranker.rankIvs(mon, ...ivs, cap) : null)
     }
     return cache.get(name)!
@@ -96,7 +96,7 @@ function addIvs(result: SearchResult, ranker: IvRanker, q: string, ivs: [number,
   const raidCache = new Map<string, RaidRank | null>()
   const raidFor = (name: string) => {
     if (!raidCache.has(name)) {
-      const mon = ranker.findExact(name) // null for Mega etc.: no base stats for them
+      const mon = ranker.findForm(name)
       raidCache.set(name, mon ? ranker.raidRank(mon, ...ivs, cap) : null)
     }
     return raidCache.get(name)!
@@ -108,7 +108,7 @@ function addIvs(result: SearchResult, ranker: IvRanker, q: string, ivs: [number,
         if (x) r.iv = { rank: x.rank, level: x.level, cp: x.cp, percent: x.percent, capped: true }
         continue
       }
-      const i = LEAGUE_MODES[r.mode]
+      const i = LEAGUE_MODES[r.mode.replace(/: Mega Edition$/, '')]
       const ranks = i !== undefined ? ranksFor(r.pokemon) : null
       if (ranks) {
         const x = ranks[i]
