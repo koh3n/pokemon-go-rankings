@@ -1,0 +1,68 @@
+# Test Dependabot's pull requests and merge the minor and patch ones that pass.
+#
+# Major updates stay open for a manual look. So do GitHub Actions updates: they edit workflow files,
+# which the default Actions token isn't allowed to merge.
+#
+# "Deploy site" listens for this workflow finishing, because a merge made with the default token
+# doesn't trigger its push event.
+name: Dependabot auto-merge
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Test and build the website
+        working-directory: web
+        run: |
+          npm ci
+          npm run lint
+          npm test
+          npm run build
+
+      - name: Test the Python code
+        run: |
+          pip install -r requirements.txt
+          python -m unittest discover tests
+
+  merge:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - id: meta
+        uses: dependabot/fetch-metadata@v3
+
+      # for a grouped update, update-type is the biggest bump in the group
+      - name: Merge a minor or patch update
+        if: >-
+          steps.meta.outputs.package-ecosystem != 'github_actions' &&
+          (steps.meta.outputs.update-type == 'version-update:semver-minor' ||
+           steps.meta.outputs.update-type == 'version-update:semver-patch')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        # only the commit that was tested
+        run: gh pr merge --merge --match-head-commit "$HEAD_SHA" "$PR_URL"

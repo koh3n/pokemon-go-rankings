@@ -2,7 +2,7 @@
 #
 # Runs when main changes, after every "Refresh data" run (the refresh job pushes with the default
 # token, and pushes made that way don't trigger other workflows, so this listens for it finishing
-# instead), and on demand.
+# instead), after every "Dependabot auto-merge" run (for the same reason), and on demand.
 #
 # One-time setup: repo Settings -> Pages -> Source: "GitHub Actions".
 # The site is public even though the repository is private.
@@ -12,7 +12,7 @@ on:
   push:
     branches: [main]
   workflow_run:
-    workflows: ["Refresh data"]
+    workflows: ["Refresh data", "Dependabot auto-merge"]
     types: [completed]
   workflow_dispatch:
 
@@ -27,14 +27,14 @@ concurrency:
 
 jobs:
   build:
-    # a failed refresh has nothing new to publish
+    # a failed or skipped run has nothing new to publish
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: main      # after a refresh, the newest data commit
+          ref: main      # after a refresh or auto-merge, the newest commit
 
       - uses: actions/setup-node@v4
         with:
