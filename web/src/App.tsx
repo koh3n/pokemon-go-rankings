@@ -322,7 +322,7 @@ export default function App() {
               <div className="card" id="ivspreads-card">
                 <h2>IV spreads</h2>
                 <p className="hint" style={{ margin: '0 0 6px' }}>
-                  Every IV combination for each Pokémon in the line, best first. Expand one to see Great, Ultra and Master League.
+                  Every IV combination for each Pokémon in the line, best first. Expand one to see Great, Ultra and Master League, and raids.
                 </p>
                 <div>
                   {sections.map((name) => (

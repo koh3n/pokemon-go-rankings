@@ -24,8 +24,24 @@ describe('search matches Python', () => {
       } else {
         // the list of tier names is metadata that grows when GO Hub adds a tier (SS), so it isn't compared
         const strip = (r: Record<string, unknown>) => ({ ...r, tier_order_best_to_worst: undefined })
-        expect(strip(JSON.parse(JSON.stringify(run())))).toEqual(strip(s.result))
+        // raid (PvE) IV ranks are web-only, so they are dropped before comparing
+        const got = JSON.parse(JSON.stringify(run()))
+        for (const m of got.iv ?? []) delete m.raid
+        for (const rows of Object.values(got.rankings) as { mode: string; iv?: unknown }[][])
+          for (const r of rows) if (/^(Raid Attacker|\w+-type)$/.test(r.mode)) delete r.iv
+        expect(strip(got)).toEqual(strip(s.result))
       }
     })
   }
+})
+
+describe('raid IV ranks in search results', () => {
+  const res = runSearch(snap, ranker, 'Venusaur', 'all', [15, 15, 15], 50)
+  it('are on every stage of the line', () => {
+    for (const m of res.iv!) expect(m.raid.rank).toBe(1)
+  })
+  it('fill the IV column of raid type lists', () => {
+    const row = res.rankings.normal.find((r) => r.mode === 'Grass-type' && r.pokemon === 'Venusaur')!
+    expect(row.iv).toMatchObject({ rank: 1, percent: 100 })
+  })
 })

@@ -25,7 +25,7 @@ function Mon({ m, onIv }: { m: IvMon; onIv: (name: string) => void }) {
           <tr>
             <th>League</th>
             <th>Rank</th>
-            <th>Stat product</th>
+            <th>% of best</th>
             <th>Level</th>
             <th>CP</th>
             <th></th>
@@ -44,6 +44,16 @@ function Mon({ m, onIv }: { m: IvMon; onIv: (name: string) => void }) {
               <td className="dim">{l.cp_cap && !l.capped ? `maxes out under ${l.cp_cap} CP` : ''}</td>
             </tr>
           ))}
+          <tr>
+            <td>Raids (PvE)</td>
+            <td className="r1">
+              <b>#{m.raid.rank}</b> <span style={{ color: 'var(--muted)' }}>/ {m.raid.of}</span>
+            </td>
+            <td className={pctClass(m.raid.percent)}>{m.raid.percent}%</td>
+            <td>L{m.raid.level}</td>
+            <td>{m.raid.cp} CP</td>
+            <td></td>
+          </tr>
         </tbody>
       </table>
 </div>
@@ -56,9 +66,9 @@ export function IvPanel({ result, onIv }: { result: SearchResult; onIv: (name: s
   if (!info) return null
   return (
     <div className="card">
-      <h2>PvP IV rank</h2>
+      <h2>IV rank (PvP and PvE)</h2>
       <p className={`hint${info.error ? ' error' : ''}`}>
-        {info.error ?? `IVs ${info.values.join('/')} at level cap ${info.cap}. Rank 1 is the best of 4096 spreads; ties share a rank.`}
+        {info.error ?? `IVs ${info.values.join('/')} at level cap ${info.cap}. Rank 1 is the best of 4096 spreads; ties share a rank. Leagues rank by stat product; raids weight Attack most, so 15/15/15 is always best.`}
       </p>
       <div>
         {(result.iv ?? []).map((m) => (

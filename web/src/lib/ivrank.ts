@@ -42,6 +42,15 @@ export interface LeagueRank {
   capped: boolean
 }
 
+/** One IV spread's standing as a raid (PvE) attacker, powered to the level cap. */
+export interface RaidRank {
+  rank: number
+  of: number
+  level: number
+  cp: number
+  percent: number // of the 15/15/15 score
+}
+
 type Table = Record<LeagueKey, [number, number, number][]> // [statProduct, level, cp] by a*256+d*16+s
 
 /**
@@ -220,6 +229,67 @@ export class IvRanker {
         percent: round2((sp / best) * 100),
         capped,
       }
+    })
+  }
+
+  /**
+   * Raid score of all 4096 spreads at the level cap, by a*256+d*16+s: Attack x (Defense x HP)^(1/4).
+   * That is the fourth root of DPS^3 x total damage output (DPS grows with Attack; total damage with
+   * Attack x Defense x HP), so Attack counts four times as much as the other two. It doesn't depend on
+   * the move type, and a Shadow's boosts scale every spread alike.
+   */
+  private raidScores(mon: Mon, capIdx: number): number[] {
+    const c = this.cpm[capIdx]
+    return Array.from({ length: 4096 }, (_, i) => {
+      const bulk = (mon.def + ((i >> 4) & 15)) * c * Math.floor((mon.sta + (i & 15)) * c)
+      return (mon.atk + (i >> 8)) * c * Math.sqrt(Math.sqrt(bulk))
+    })
+  }
+
+  /** Rank of one IV spread as a raid attacker. 15/15/15 is always rank 1. */
+  raidRank(mon: Mon, ia: number, idf: number, ist: number, levelCap = DEFAULT_CAP): RaidRank {
+    for (const v of [ia, idf, ist]) if (!(v >= 0 && v <= 15)) throw new Error('IVs must be between 0 and 15')
+    const capIdx = this.capIndex(levelCap)
+    const scores = this.raidScores(mon, capIdx)
+    const mine = scores[ia * 256 + idf * 16 + ist]
+    let better = 0
+    for (const s of scores) if (s > mine) better++
+    const level = capIdx / 2 + 1
+    return {
+      rank: 1 + better,
+      of: 4096,
+      level,
+      cp: cp(mon.atk + ia, mon.def + idf, mon.sta + ist, this.cpm[capIdx]),
+      percent: round2((mine / scores[4095]) * 100),
+    }
+  }
+
+  /** allSpreads() for raid attackers: the same columns, ordered by raid score. */
+  raidSpreads(mon: Mon, levelCap = DEFAULT_CAP): SpreadRow[] {
+    const capIdx = this.capIndex(levelCap)
+    const c = this.cpm[capIdx]
+    const scores = this.raidScores(mon, capIdx)
+    const order = Array.from({ length: 4096 }, (_, i) => i).sort((a, b) => scores[b] - scores[a])
+    let rank = 0
+    let prev: number | null = null
+    return order.map((i, pos) => {
+      if (scores[i] !== prev) {
+        rank = pos + 1
+        prev = scores[i]
+      }
+      const [a, d, s] = [i >> 8, (i >> 4) & 15, i & 15]
+      return [
+        rank,
+        a,
+        d,
+        s,
+        capIdx / 2 + 1,
+        cp(mon.atk + a, mon.def + d, mon.sta + s, c),
+        round2((scores[i] / scores[4095]) * 100),
+        round2((mon.atk + a) * c),
+        round2((mon.def + d) * c),
+        Math.floor((mon.sta + s) * c),
+      ]
     })
   }
 

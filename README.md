@@ -6,9 +6,10 @@ Look up Pokémon GO tier rankings (from [GO Hub](https://db.pokemongohub.net)) a
 
 - Tier rankings per group (Normal, Shadow, Regional, Mega, etc.)
 - PvP IV rank for Great/Ultra/Master League
+- PvE (raid attacker) IV rank
 - Evolution tree with forms
 - Best PvE movesets vs neutral or type-weak bosses
-- All 4096 IV spreads per league, with an IV finder
+- All 4096 IV spreads per league and for raids, with an IV finder
 - Shareable links (search is kept in the URL)
 
 ## Run it

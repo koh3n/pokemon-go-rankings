@@ -14,27 +14,27 @@ function matcher(text: string): ((ivs: number[]) => boolean) | null {
 }
 
 function Spreads({ name, ranker }: { name: string; ranker: IvRanker }) {
-  const [league, setLeague] = useState<LeagueKey>('great')
+  const [league, setLeague] = useState<LeagueKey | 'raid'>('great')
   const [cap, setCap] = useState(50)
   const [find, setFind] = useState('')
   const [shown, setShown] = useState(PAGE)
 
   const mon = useMemo(() => ranker.findExact(name), [ranker, name])
-  const rows = useMemo(() => (mon ? ranker.allSpreads(mon, league, cap) : []), [ranker, mon, league, cap])
+  const rows = useMemo(() => (mon ? (league === 'raid' ? ranker.raidSpreads(mon, cap) : ranker.allSpreads(mon, league, cap)) : []), [ranker, mon, league, cap])
   const filtered = useMemo(() => {
     const m = matcher(find)
     return m ? rows.filter((r) => m([r[1], r[2], r[3]])) : rows
   }, [rows, find])
 
   if (!mon) return <p className="hint error">No Pokémon named '{name}' in the IV data.</p>
-  const info = LEAGUES.find((l) => l.key === league)!
+  const cpCap = LEAGUES.find((l) => l.key === league)?.cpCap ?? null
   const best = rows[0]
   const left = filtered.length - Math.min(shown, filtered.length)
 
   return (
     <>
       <div className="tabs">
-        {LEAGUES.map((l) => (
+        {[...LEAGUES, { key: 'raid' as const, label: 'Raids (PvE)' }].map((l) => (
           <button
             key={l.key}
             type="button"
@@ -84,9 +84,10 @@ function Spreads({ name, ranker }: { name: string; ranker: IvRanker }) {
         </span>
       </div>
       <p className="hint" style={{ margin: '0 0 8px' }}>
-        {info.cpCap ? `Highest level ≤ ${cap} that keeps CP at or under ${info.cpCap}. ` : `Powered to the level cap (${cap}). `}
+        {cpCap ? `Highest level ≤ ${cap} that keeps CP at or under ${cpCap}. ` : `Powered to the level cap (${cap}). `}
+        {league === 'raid' && 'Ranked by Attack × (Defense × HP)^¼, so Attack matters most. Same order for every move type. '}
         Best spread: {best[1]}/{best[2]}/{best[3]}
-        {info.cpCap ? ` at L${best[4]} (${best[5]} CP).` : '.'} Base stats {mon.atk}/{mon.def}/{mon.sta}.
+        {cpCap ? ` at L${best[4]} (${best[5]} CP).` : '.'} Base stats {mon.atk}/{mon.def}/{mon.sta}.
       </p>
       {!filtered.length ? (
         <div className="empty">No spreads match.</div>

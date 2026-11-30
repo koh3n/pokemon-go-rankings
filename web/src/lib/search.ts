@@ -1,6 +1,6 @@
 // The search box: resolve a name against the snapshot, build the tier result and attach IV
 // ranks. Port of run_search(), add_ivs(), run_iv() and snapshot_slug() in src/pogo_ui.py.
-import { DEFAULT_CAP, IvRanker, LEAGUES, LEVEL_CAPS, nameWords, type LeagueRank } from './ivrank'
+import { DEFAULT_CAP, IvRanker, LEAGUES, LEVEL_CAPS, nameWords, type LeagueRank, type RaidRank } from './ivrank'
 import { FORM_GROUPS, buildFromSnapshot, type Snapshot, type TierResult } from './tiers'
 
 export interface IvMon {
@@ -8,6 +8,7 @@ export interface IvMon {
   id: number
   base: [number, number, number]
   leagues: LeagueRank[]
+  raid: RaidRank
   selected: boolean
 }
 
@@ -16,6 +17,7 @@ export interface SearchResult extends TierResult {
   iv?: IvMon[]
 }
 
+const RAID_MODE = /^(Raid Attacker|\w+-type)$/ // PvE attacker lists (not Max Battles)
 const LEAGUE_MODES: Record<string, number> = { 'Great League': 0, 'Ultra League': 1, 'Master League': 2 }
 
 /**
@@ -67,6 +69,7 @@ export function runIv(ranker: IvRanker, q: string, ivs: [number, number, number]
         id: m.id % 10000,
         base: [m.atk, m.def, m.sta],
         leagues: ranker.rankIvs(m, ...ivs, cap),
+        raid: ranker.raidRank(m, ...ivs, cap),
         selected: m.id === base.id,
       })
     }
@@ -90,8 +93,21 @@ function addIvs(result: SearchResult, ranker: IvRanker, q: string, ivs: [number,
     }
     return cache.get(name)!
   }
+  const raidCache = new Map<string, RaidRank | null>()
+  const raidFor = (name: string) => {
+    if (!raidCache.has(name)) {
+      const mon = ranker.findExact(name) // null for Mega etc.: no base stats for them
+      raidCache.set(name, mon ? ranker.raidRank(mon, ...ivs, cap) : null)
+    }
+    return raidCache.get(name)!
+  }
   for (const rows of Object.values(result.rankings))
     for (const r of rows) {
+      if (RAID_MODE.test(r.mode)) {
+        const x = raidFor(r.pokemon)
+        if (x) r.iv = { rank: x.rank, level: x.level, cp: x.cp, percent: x.percent, capped: true }
+        continue
+      }
       const i = LEAGUE_MODES[r.mode]
       const ranks = i !== undefined ? ranksFor(r.pokemon) : null
       if (ranks) {

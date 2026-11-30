@@ -69,3 +69,20 @@ describe('every Pokémon, every league, cap 50 matches Python', () => {
     expect(bad).toEqual([])
   }, 120_000)
 })
+
+describe('raid (PvE) IV ranks', () => {
+  const mon = ranker.findExact('Venusaur')!
+  it('puts 15/15/15 first and 0/0/0 last', () => {
+    expect(ranker.raidRank(mon, 15, 15, 15)).toMatchObject({ rank: 1, percent: 100, level: 50 })
+    expect(ranker.raidRank(mon, 0, 0, 0).rank).toBe(4096)
+  })
+  it('values Attack above Defense and HP', () => {
+    expect(ranker.raidRank(mon, 15, 14, 14).rank).toBeLessThan(ranker.raidRank(mon, 13, 15, 15).rank)
+  })
+  it('agrees between the single rank and the full table', () => {
+    const rows = ranker.raidSpreads(mon, 40)
+    expect(rows.length).toBe(4096)
+    for (const r of [rows[0], rows[1], rows[500], rows[4095]])
+      expect(ranker.raidRank(mon, r[1], r[2], r[3], 40)).toMatchObject({ rank: r[0], cp: r[5], percent: r[6], level: 40 })
+  })
+})
