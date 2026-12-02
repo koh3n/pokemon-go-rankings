@@ -85,12 +85,14 @@ class RefreshSafeguard(unittest.TestCase):
             {"slug": str(i), "name": f"Mon{i}", "rankings": [{"mode": "m", "tier": "A", "rank": 1}] * rankings_per_page}
             for i in range(pages)]}
 
-    def refresh(self, old, new, lists_failed=None):
+    def refresh(self, old, new, lists_failed=None, pvpoke_error=None):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "all_rankings.json"
             path.write_text(json.dumps(old))
             with mock.patch.object(pt, "build_all", return_value=new), \
-                    mock.patch.object(pt, "add_off_type_rankings", return_value=(0, lists_failed or [])):
+                    mock.patch.object(pt, "add_off_type_rankings", return_value=(0, lists_failed or [])), \
+                    mock.patch.object(pt.pvpoke_tiers, "fetch_feeds", side_effect=pvpoke_error, return_value=({}, {})), \
+                    mock.patch.object(pt.pvpoke_tiers, "apply", return_value=({}, [])):
                 ok, msg = pt.refresh_snapshot(path, d)
             return ok, msg, json.loads(path.read_text())
 
@@ -99,6 +101,13 @@ class RefreshSafeguard(unittest.TestCase):
         ok, msg, saved = self.refresh(old, self.snapshot(0))   # right page count, nothing parsed
         self.assertFalse(ok)
         self.assertIn("rankings", msg)
+        self.assertEqual(saved, old)
+
+    def test_keeps_old_data_when_pvpoke_cannot_be_read(self):
+        old = self.snapshot(3)
+        ok, msg, saved = self.refresh(old, self.snapshot(3), pvpoke_error=RuntimeError("boom"))
+        self.assertFalse(ok)
+        self.assertIn("PvPoke", msg)
         self.assertEqual(saved, old)
 
     def test_keeps_old_data_when_a_type_list_cannot_be_read(self):

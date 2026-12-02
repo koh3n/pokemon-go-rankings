@@ -1,6 +1,15 @@
 // Links to PvPoke ranking pages by league. Best-effort GO Hub display name -> PvPoke id,
 // e.g. "Shadow Alolan Ninetales" -> "ninetales_alolan_shadow".
-export const PVPOKE_CP: Record<string, number> = { 'Great League': 1500, 'Ultra League': 2500, 'Master League': 10000 }
+// GO Hub-style mode name -> PvPoke ranking page (cup folder and CP cap); the tiers shown for these modes come from PvPoke
+export const PVPOKE_LEAGUES: Record<string, { cup: string; cp: number }> = {
+  'Great League': { cup: 'all', cp: 1500 },
+  'Ultra League': { cup: 'all', cp: 2500 },
+  'Master League': { cup: 'all', cp: 10000 },
+  'Great League: Mega Edition': { cup: 'mega', cp: 1500 },
+  'Ultra League: Mega Edition': { cup: 'mega', cp: 2500 },
+  'Master League: Mega Edition': { cup: 'mega', cp: 10000 },
+  'Little Cup': { cup: 'little', cp: 500 },
+}
 
 const SPECIAL: Record<string, string> = {
   'black kyurem': 'kyurem_black',

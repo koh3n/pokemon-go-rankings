@@ -1,4 +1,4 @@
-import { PVPOKE_CP, pvpokeId } from '../lib/pvpoke'
+import { PVPOKE_LEAGUES, pvpokeId } from '../lib/pvpoke'
 
 // Per-Pokémon links after the name (which links to the GO Hub page itself): the raid movesets and IV
 // spreads sections and, for league rows, the PvPoke ranking page. slug may be a plain dex number or a form slug.
@@ -16,7 +16,7 @@ export function ExtraLinks({
   onMoves?: () => void
 }) {
   if (!parseInt(String(slug), 10)) return null
-  const cp = mode ? PVPOKE_CP[mode] : undefined
+  const league = mode ? PVPOKE_LEAGUES[mode] : undefined
   return (
     <span className="xlinks">
       {onMoves && (
@@ -41,9 +41,9 @@ export function ExtraLinks({
       >
         IV spreads
       </a>
-      {cp && (
+      {league && (
         <a
-          href={`https://pvpoke.com/rankings/all/${cp}/overall/${pvpokeId(name)}/`}
+          href={`https://pvpoke.com/rankings/${league.cup}/${league.cp}/overall/${pvpokeId(name)}/`}
           target="_blank"
           rel="noopener"
           title={`${mode} ranking on PvPoke`}

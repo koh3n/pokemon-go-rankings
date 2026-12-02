@@ -46,6 +46,7 @@ from urllib.parse import urlparse
 
 import requests
 import movesets
+import pvpoke_tiers
 from bs4 import BeautifulSoup, Comment
 
 BASE = "https://db.pokemongohub.net"
@@ -662,6 +663,10 @@ def refresh_snapshot(path, cache_dir, workers=4, delay=0.2):
     fetch = Fetcher(cache_dir, delay, refresh=True, store=False)
     new = build_all(fetch, workers)
     added, list_failures = add_off_type_rankings(new, fetch)
+    try:   # the league tiers come from PvPoke, not GO Hub
+        league_counts, _ = pvpoke_tiers.apply(new, *pvpoke_tiers.fetch_feeds())
+    except (requests.RequestException, ValueError, RuntimeError) as e:
+        return False, f"kept old data: couldn't get the PvPoke league rankings ({e})"
     n, failed = new["pages_scraped"], len(new["pages_failed"])
     old_n = old.get("pages_scraped", 0) if old else 0
     if n < 0.9 * old_n or failed > 0.05 * max(n, 1):

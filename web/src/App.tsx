@@ -181,8 +181,8 @@ export default function App() {
       <main>
         <h1>GO Tier Lookup</h1>
         <p className="sub">
-          Tier rankings for a Pokémon, its whole evolution line and its forms — from db.pokemongohub.net, with IV spreads
-          calculated in your browser.
+          Tier rankings for a Pokémon, its whole evolution line and its forms — from db.pokemongohub.net (league and Little Cup tiers
+          from pvpoke.com), with IV spreads calculated in your browser.
         </p>
 
         <div className="card">
@@ -330,7 +330,7 @@ export default function App() {
         )}
       </main>
       <footer className="foot">
-        Data: <a href="https://db.pokemongohub.net" target="_blank" rel="noopener">Pokémon GO Hub</a> · Base stats:{' '}
+        Data: <a href="https://db.pokemongohub.net" target="_blank" rel="noopener">Pokémon GO Hub</a> · League tiers &amp; base stats:{' '}
         <a href="https://pvpoke.com" target="_blank" rel="noopener">PvPoke</a> · Sprites:{' '}
         <a href="https://github.com/PokeAPI/sprites" target="_blank" rel="noopener">PokeAPI</a> <span>{asOf}</span>
       </footer>

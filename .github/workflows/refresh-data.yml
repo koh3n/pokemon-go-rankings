@@ -37,8 +37,8 @@ jobs:
 
       - run: pip install -r requirements.txt
 
-      - name: Scrape GO Hub rankings
-        # exits non-zero (and keeps the old file) if the scrape looks incomplete
+      - name: Scrape GO Hub rankings and add PvPoke league tiers
+        # exits non-zero (and keeps the old file) if the scrape looks incomplete or PvPoke can't be read
         run: python src/refresh_data.py --workers 4 --delay 0.1
 
       - name: Refresh PvPoke base stats

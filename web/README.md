@@ -1,7 +1,7 @@
 # GO Tier Lookup (web)
 
 A static React + TypeScript + Vite version of the app. Everything runs in the browser: it loads
-`data/all_rankings.json` (the GO Hub rankings scraped by `src/refresh_data.py`) and
+`data/all_rankings.json` (the GO Hub rankings scraped by `src/refresh_data.py`, with the league and Little Cup tiers replaced by PvPoke's via `src/pvpoke_tiers.py`) and
 `data/cache/iv_data.json` (PvPoke base stats and CP multipliers, from `src/refresh_iv_data.py`) as static files, and calculates
 the IV ranks and spreads itself. There is no server.
 

@@ -1,6 +1,6 @@
 # GO Tier Lookup
 
-Look up Pokémon GO tier rankings (from [GO Hub](https://db.pokemongohub.net)) and PvP IV ranks for a Pokémon, its evolution line, and its forms. Static site (React + TypeScript + Vite in `web/`), with a small Python scraper to keep the data fresh.
+Look up Pokémon GO tier rankings (from [GO Hub](https://db.pokemongohub.net); the Great/Ultra/Master League, Mega Edition and Little Cup tiers come from [PvPoke](https://pvpoke.com)) and PvP IV ranks for a Pokémon, its evolution line, and its forms. Static site (React + TypeScript + Vite in `web/`), with a small Python scraper to keep the data fresh.
 
 ## Features
 
@@ -27,10 +27,13 @@ npm run dev                         # http://localhost:5173
 ## Updating data
 
 ```
-python src/refresh_data.py        # rankings
+python src/refresh_data.py        # GO Hub rankings, then swaps the league tiers for PvPoke's
+python src/pvpoke_tiers.py        # only re-apply the PvPoke league tiers to the saved rankings
 python src/refresh_iv_data.py     # PvPoke base stats
 python src/refresh_movesets.py    # movesets
 ```
+
+League tiers (Great, Ultra, Master, their Mega Edition versions and Little Cup) are PvPoke's ranking order turned into letters by percentile: S is the top 0.5% of a league's list, A+ the next 1.5%, A the next 4%, B the next 10%, C the next 20%, D the next 30% and F the rest. See `TIER_BANDS` in `src/pvpoke_tiers.py`.
 
 A weekly GitHub Action does this automatically and commits the result. The site deploys to GitHub Pages from `main`.
 
