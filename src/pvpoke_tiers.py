@@ -4,7 +4,7 @@ Replace GO Hub's PvP league tiers in data/all_rankings.json with PvPoke's.
 
     python src/pvpoke_tiers.py          # re-apply to the saved snapshot (refresh_data.py does this itself)
 
-Modes handled: Great / Ultra / Master League, their ": Mega Edition" versions, and Little Cup.
+Modes handled (the three regular leagues are currently hidden, see HIDDEN): Great / Ultra / Master League, their ": Mega Edition" versions, and Little Cup.
 PvPoke gives each Pokémon a score and a rank, not a letter, so the letter comes from the rank's
 percentile within that league's list (see TIER_BANDS). Pokémon PvPoke doesn't rank in a league lose
 their GO Hub row for it, so one league never mixes two sources.
@@ -33,6 +33,9 @@ FEEDS = {
     "Master League: Mega Edition": ("mega", 10000),
     "Little Cup": ("little", 500),
 }
+
+# Modes left out of the app for now: their rows (GO Hub's too) are removed. Empty this set to bring them back.
+HIDDEN = {"Great League", "Ultra League", "Master League"}
 
 # (tier, share of the list). Best Pokémon first: S is the top 0.5%, A+ the next 1.5%, and so on; F is the rest.
 TIER_BANDS = [("S", 0.005), ("A+", 0.015), ("A", 0.04), ("B", 0.10), ("C", 0.20), ("D", 0.30)]
@@ -84,6 +87,8 @@ def fetch_feeds():
     known = {g["speciesId"] for g in game}
     lists = {}
     for mode, (cup, cp) in FEEDS.items():
+        if mode in HIDDEN:
+            continue
         rows = get_json(RANKINGS.format(cup=cup, cp=cp))
         ids = [x["speciesId"] for x in sorted(rows, key=lambda x: -x["score"])]
         if len(ids) < 100 or not set(ids) <= known:
@@ -101,7 +106,7 @@ def apply(snap, lists, by_name):
     counts = dict.fromkeys(lists, 0)
     unmatched = []
     for p in snap["per_pokemon"]:
-        p["rankings"] = [r for r in p["rankings"] if r["mode"] not in FEEDS]
+        p["rankings"] = [r for r in p["rankings"] if r["mode"] not in FEEDS]  # FEEDS includes the HIDDEN modes, so those rows go too
         sid = SLUG_OVERRIDES.get(p["slug"]) or by_name.get((p["dex"], words(p["name"])))
         if sid is None:
             unmatched.append(p["name"])
