@@ -1,3 +1,4 @@
+import { modeLabel } from '../lib/format'
 import { PVPOKE_LEAGUES, pvpokeId } from '../lib/pvpoke'
 
 // Per-Pokémon links after the name (which links to the GO Hub page itself): the raid movesets and IV
@@ -46,7 +47,7 @@ export function ExtraLinks({
           href={`https://pvpoke.com/rankings/${league.cup}/${league.cp}/overall/${pvpokeId(name)}/`}
           target="_blank"
           rel="noopener"
-          title={`${mode} ranking on PvPoke`}
+          title={`${modeLabel(mode!)} ranking on PvPoke`}
         >
           PvPoke
         </a>

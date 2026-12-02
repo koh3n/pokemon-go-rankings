@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { pctClass } from '../lib/format'
+import { modeLabel, pctClass } from '../lib/format'
 import type { SearchResult } from '../lib/search'
 import { BASE } from '../lib/tiers'
 import { ExtraLinks } from './ExtraLinks'
@@ -47,7 +47,7 @@ export function TierTable({
             <option value="">All modes</option>
             {modes.map((m) => (
               <option key={m} value={m}>
-                {m}
+                {modeLabel(m)}
               </option>
             ))}
           </select>
@@ -91,7 +91,7 @@ export function TierTable({
                     onMoves={onMoves && hasMoves?.(r.slug) ? () => onMoves(r.slug, r.pokemon, /^(\w+)-type$/i.exec(r.mode)?.[1].toLowerCase()) : undefined}
                   />
                 </td>
-                <td>{r.mode}</td>
+                <td>{modeLabel(r.mode)}</td>
                 <td>
                   <span className={`badge tier-${r.tier[0].toLowerCase()}`}>{r.tier}</span>
                 </td>
