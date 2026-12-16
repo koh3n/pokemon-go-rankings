@@ -28,7 +28,7 @@ def main():
     ap.add_argument("--delay", type=float, default=0.0,
                     help="seconds between request starts (default 0)")
     ap.add_argument("--lists-only", action="store_true",
-                    help="only re-read GO Hub's 18 per-type lists (off-type rankings); keeps the rest of the file")
+                    help="only re-read GO Hub's lists (raid, gym and per-type); keeps the rest of the file")
     args = ap.parse_args()
 
     if args.lists_only:

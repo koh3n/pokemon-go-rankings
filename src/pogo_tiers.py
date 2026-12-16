@@ -3,9 +3,8 @@
 Pokemon GO Hub tier scraper (https://db.pokemongohub.net)
 
 Given a Pokemon (name or Pokedex number), this finds its whole evolution line,
-scrapes the "Tier Ranking" section of every member's page (every mode shown:
-Raid Attacker, Gym Defender, per-type lists, Great/Ultra/Master League, Little
-Cup, ...), and writes a JSON file containing:
+reads the Max Battle ranks on every member's page and the Raid Attacker, Gym
+Defender and per-type ranks from the site's lists, and writes a JSON file containing:
 
   * evolution_tree : nested evolution tree (with each node's forms attached)
   * rankings       : one list per form group (normal, shadow, regional, mega,
@@ -498,9 +497,13 @@ def build(query, fetch, wanted_groups):
         with ThreadPoolExecutor(max_workers=min(WORKERS, len(todo))) as ex:
             list(ex.map(lambda s: fetch.get(f"/pokemon/{s}"), todo))
 
-    return assemble(query, start, keep, edges,
-                    lambda slug: start_page if slug == start
-                    else parse_page(fetch.get(f"/pokemon/{slug}")))
+    result = assemble(query, start, keep, edges,
+                      lambda slug: start_page if slug == start
+                      else parse_page(fetch.get(f"/pokemon/{slug}")))
+    _, failed = add_list_rankings(result, fetch)
+    if failed:
+        print(f"warning: couldn't read GO Hub's list for {', '.join(failed)}", file=sys.stderr)
+    return result
 
 
 def assemble(query, start, keep, edges, page_of):
@@ -521,9 +524,7 @@ def assemble(query, start, keep, edges, page_of):
     for slug in sorted(keep, key=lambda s: (split_slug(s)[0], grp(s) != "normal", s)):
         page = page_of(slug)
         rankings = page["rankings"]
-        if rankings is None:
-            print(f"warning: no 'Tier Ranking' section found on /pokemon/{slug}",
-                  file=sys.stderr)
+        if rankings is None:        # only pages with Max Battle ranks have the section
             rankings, page["unranked"] = [], []
         for r in rankings:
             if r["tier"] not in TIER_INDEX and r["tier"] not in warned:
@@ -594,53 +595,59 @@ def load_snapshot(path):
 TYPES = ["normal", "fighting", "flying", "poison", "ground", "rock", "bug", "ghost", "steel", "fire", "water",
          "grass", "electric", "psychic", "ice", "dragon", "dark", "fairy"]
 OFF_TYPE_TOP = 50     # only off-type attackers this high in a type's list are kept
+BEST_LISTS = {"Raid Attacker": "raid-attackers", "Gym Defender": "gym-defenders"}   # mode -> /best/ page
 
 
-def add_off_type_rankings(snap, fetch, top=OFF_TYPE_TOP):
-    """Add the per-type list rankings that a Pokémon's own page doesn't show.
+def add_list_rankings(snap, fetch, top=OFF_TYPE_TOP):
+    """Add the rankings GO Hub publishes as lists: Raid Attacker, Gym Defender and the 18 per-type lists.
 
-    A page only has tiles for the Pokémon's own types, but GO Hub's best-per-type lists also include
-    "off-type attackers": Mega Mewtwo Y (Psychic) is #2 in Ghost because it has Shadow Ball. Those rows
-    are added, marked "off_type", when they are in the top `top` of that list; lower ones (Rhyperior is
-    #62 in Water) would only be noise. Rows added earlier are replaced, so this can be re-run.
-    Returns (rows added, types whose list could not be read).
+    A Pokémon's own page only carries the Max Battle ranks. The type lists also include "off-type
+    attackers": Mega Mewtwo Y (Psychic) is #2 in Ghost because it has Shadow Ball. Those rows are
+    marked "off_type" and only kept when they are in the top `top` of the list; lower ones (Rhyperior
+    is #62 in Water) would only be noise. Rows added earlier are replaced, so this can be re-run.
+    Returns (rows added, lists that could not be read).
     """
     by_slug = {p["slug"]: p for p in snap["per_pokemon"]}
+    lists = [(mode, f"/best/{page}", movesets.parse_best_list, None) for mode, page in BEST_LISTS.items()]
+    lists += [(f"{t.capitalize()}-type", f"/pokemon-list/best-per-type/{t}", movesets.parse_type_list, t)
+              for t in TYPES]
+    modes = {mode for mode, *_ in lists}
     for p in snap["per_pokemon"]:
-        p["rankings"] = [r for r in p["rankings"] if not r.get("off_type")]
+        p["rankings"] = [r for r in p["rankings"] if r["mode"] not in modes]
     added, failed = 0, []
-    for t in TYPES:
+    for mode, url, parse, list_type in lists:
         try:
-            rows = movesets.parse_type_list(fetch.get(f"/pokemon-list/best-per-type/{t}"))
+            rows = parse(fetch.get(url))
         except (SystemExit, requests.RequestException):
             rows = None
         if not rows:
-            failed.append(t)
+            failed.append(list_type or mode)
             continue
-        mode = f"{t.capitalize()}-type"
         for r in rows:
             p = by_slug.get(r["slug"])
-            if r["rank"] > top or p is None or any(x["mode"] == mode for x in p["rankings"]):
+            off_type = list_type is not None and list_type not in r["types"]
+            if p is None or (off_type and r["rank"] > top) or any(x["mode"] == mode for x in p["rankings"]):
                 continue
-            p["rankings"].append({"mode": mode, "tier": r["tier"], "rank": r["rank"], "off_type": True})
+            p["rankings"].append({"mode": mode, "tier": r["tier"], "rank": r["rank"],
+                                  **({"off_type": True} if off_type else {})})
             added += 1
     snap["rankings"] = group_rankings(snap["per_pokemon"])
     return added, failed
 
 
 def refresh_lists(path, cache_dir, delay=0.2):
-    """Re-read only the 18 per-type lists and update the off-type rankings in an existing snapshot."""
+    """Re-read only GO Hub's lists (raid, gym and per-type) and update those rows in an existing snapshot."""
     path = Path(path)
     snap = load_snapshot(path)
     if snap is None:
         return False, f"can't read {path}"
-    added, failed = add_off_type_rankings(snap, Fetcher(cache_dir, delay, refresh=True, store=False))
+    added, failed = add_list_rankings(snap, Fetcher(cache_dir, delay, refresh=True, store=False))
     if failed:
         return False, f"kept old data: couldn't read the list for {', '.join(failed)}"
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(snap, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
     os.replace(tmp, path)
-    return True, f"{added} off-type rankings (top {OFF_TYPE_TOP} of a list)"
+    return True, f"{added} rankings from GO Hub's lists"
 
 
 def unnamed(snap):
@@ -662,7 +669,7 @@ def refresh_snapshot(path, cache_dir, workers=4, delay=0.2):
     old = load_snapshot(path)
     fetch = Fetcher(cache_dir, delay, refresh=True, store=False)
     new = build_all(fetch, workers)
-    added, list_failures = add_off_type_rankings(new, fetch)
+    added, list_failures = add_list_rankings(new, fetch)
     try:   # the league tiers come from PvPoke, not GO Hub
         league_counts, _ = pvpoke_tiers.apply(new, *pvpoke_tiers.fetch_feeds())
     except (requests.RequestException, ValueError, RuntimeError) as e:
@@ -672,7 +679,7 @@ def refresh_snapshot(path, cache_dir, workers=4, delay=0.2):
     if n < 0.9 * old_n or failed > 0.05 * max(n, 1):
         return False, f"kept old data: new scrape has {n} pages ({failed} failed), old had {old_n}"
     if list_failures:
-        return False, f"kept old data: couldn't read the per-type list for {', '.join(list_failures)}"
+        return False, f"kept old data: couldn't read GO Hub's list for {', '.join(list_failures)}"
     count = lambda snap: sum(len(p["rankings"]) for p in snap["per_pokemon"])
     new_r, old_r = count(new), count(old) if old else 0
     if new_r < 0.9 * old_r:
@@ -685,7 +692,7 @@ def refresh_snapshot(path, cache_dir, workers=4, delay=0.2):
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(new, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
     os.replace(tmp, path)
-    return True, f"saved {n} pages, {new_r} rankings, {added} of them off-type list rankings ({failed} failed)"
+    return True, f"saved {n} pages, {new_r} rankings, {added} of them from GO Hub's lists ({failed} failed)"
 
 
 def build_from_snapshot(snap, query, wanted_groups):

@@ -20,7 +20,7 @@ export interface Ranking {
   mode: string
   tier: string
   rank: number | null
-  off_type?: boolean // from GO Hub's per-type list, not a tile on the Pokémon's own page
+  off_type?: boolean // in GO Hub's per-type list for a type the Pokémon doesn't have
 }
 
 export interface SnapshotPokemon {

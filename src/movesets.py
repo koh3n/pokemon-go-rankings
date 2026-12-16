@@ -32,10 +32,11 @@ def parse_moveset_props(html):
     fast/charged pair with qm / cm (move id, name, type, isLegacy), dps, tdo and score (eDPS).
     """
     blob = _payload(html)
-    first = blob.find('"isQuickMove"')
-    if first < 0:
+    # the calculator's "moves" holds every move; the page's Fast Attacks table comes before it
+    start = blob.find('"moves":[{"id":')
+    if start < 0:
         return None
-    start = blob.rfind('[{"id":', 0, first)
+    start += len('"moves":')
     dec = json.JSONDecoder()
     try:
         moves, end = dec.raw_decode(blob[start:])
@@ -62,11 +63,11 @@ def parse_moveset_props(html):
 
 
 def parse_type_list(html):
-    """The rows of a /pokemon-list/best-per-type/<type> page: [{"rank", "tier", "slug", "name"}].
+    """The rows of a /pokemon-list/best-per-type/<type> page: [{"rank", "tier", "slug", "name", "types"}].
 
     The whole list (every page of it) is embedded in the HTML. A row's attacker has the Pokédex number
     ("id") and a form like "Mega Y" or "Alola Shadow", which map to page slugs like "150-Mega_Y".
-    Returns None if the page has no list.
+    "types" are the attacker's own types. Returns None if the page has no list.
     """
     blob = _payload(html)
     try:
@@ -77,6 +78,25 @@ def parse_type_list(html):
     out = []
     for r in rows:
         a = r["attacker"]
-        slug = f'{a["id"]}-{a["form"].replace(" ", "_")}' if a.get("form") else str(a["id"])
-        out.append({"rank": int(r["order"]), "tier": r["tier"], "slug": slug, "name": a["name"]})
+        out.append({"rank": int(r["order"]), "tier": r["tier"], "slug": _slug(a), "name": a["name"],
+                    "types": [t for t in (a.get("type1"), a.get("type2")) if t]})
     return out
+
+
+def parse_best_list(html):
+    """The rows of /best/raid-attackers or /best/gym-defenders: [{"rank", "tier", "slug"}].
+
+    Embedded in the HTML like the per-type lists. Returns None if the page has no list.
+    """
+    blob = _payload(html)
+    try:
+        start = blob.index('"data":[{"ranking"') + len('"data":')
+        rows, _ = json.JSONDecoder().raw_decode(blob[start:])
+    except (ValueError, json.JSONDecodeError):
+        return None
+    return [{"rank": int(r["ranking"]), "tier": r["tier"], "slug": _slug(r["pokemon"])} for r in rows]
+
+
+def _slug(mon):
+    """{"id": 150, "form": "Mega Y"} -> the page slug "150-Mega_Y"."""
+    return f'{mon["id"]}-{mon["form"].replace(" ", "_")}' if mon.get("form") else str(mon["id"])

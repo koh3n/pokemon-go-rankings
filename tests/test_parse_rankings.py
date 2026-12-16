@@ -90,7 +90,7 @@ class RefreshSafeguard(unittest.TestCase):
             path = Path(d) / "all_rankings.json"
             path.write_text(json.dumps(old))
             with mock.patch.object(pt, "build_all", return_value=new), \
-                    mock.patch.object(pt, "add_off_type_rankings", return_value=(0, lists_failed or [])), \
+                    mock.patch.object(pt, "add_list_rankings", return_value=(0, lists_failed or [])), \
                     mock.patch.object(pt.pvpoke_tiers, "fetch_feeds", side_effect=pvpoke_error, return_value=({}, {})), \
                     mock.patch.object(pt.pvpoke_tiers, "apply", return_value=({}, [])):
                 ok, msg = pt.refresh_snapshot(path, d)
