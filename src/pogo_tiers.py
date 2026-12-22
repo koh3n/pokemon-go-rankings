@@ -241,7 +241,7 @@ def parse_rankings(soup):
 
     Works from the section's text tokens rather than exact tags, so it copes
     with table / list / div layouts:
-        <mode label>  <'Not ranked' | 'A' '#' '259' | 'A Tier' '#259' | 'A Tier #259'>
+        <mode label>  <'Not ranked' | '#' '259' 'A Tier' | 'A' '#' '259' | 'A Tier' '#259' | 'A Tier #259'>
     The tiles live in a container of their own (class "...tierRankingsContainer");
     older pages put them straight after the "Tier Ranking" heading, which is the
     fallback.
@@ -277,6 +277,7 @@ def parse_rankings(soup):
 
     rankings, unranked = [], []
     mode, pending, hash_seen = None, None, False
+    lead = None                                       # a rank written before its tier
     for t in tokens:
         if pending is not None:                       # waiting for '#123', or '#' then '123'
             m = RANK_RE.match(t)
@@ -294,19 +295,27 @@ def parse_rankings(soup):
                 continue
             rankings.append({"mode": mode, "tier": pending, "rank": None})
             pending, hash_seen = None, False
+        m = RANK_RE.match(t)
+        if m or (hash_seen and t.isdigit()):          # '#123', or '#' then '123', ahead of the tier
+            lead, hash_seen = int(m.group(1) if m else t), False
+            continue
+        if t == "#":
+            hash_seen = True
+            continue
         if t.lower().rstrip(".") == "not ranked":
             if mode:
                 unranked.append(mode)
             continue
         m = TIER_RE.match(t)
         if m and mode:
-            if m.group(2):
+            if m.group(2) or lead is not None:
                 rankings.append({"mode": mode, "tier": m.group(1),
-                                 "rank": int(m.group(2))})
+                                 "rank": int(m.group(2) or lead)})
+                lead = None
             else:
                 pending = m.group(1)
             continue
-        mode = t.rstrip(":").strip()
+        mode, lead, hash_seen = t.rstrip(":").strip(), None, False
     if pending is not None:
         rankings.append({"mode": mode, "tier": pending, "rank": None})
     return rankings, unranked
@@ -453,8 +462,8 @@ def build_all(fetch, workers=8):
         per_pokemon.append({
             "slug": slug, "name": names.get(slug) or slug, "group": group_of(slug),
             "dex": split_slug(slug)[0], "url": f"{BASE}/pokemon/{slug}",
-            "rankings": page["rankings"] or [],
-            "unranked_modes": page["unranked"] or [],
+            "rankings": [r for r in page["rankings"] or [] if r["mode"] not in SKIPPED_MODES],
+            "unranked_modes": [m for m in page["unranked"] or [] if m not in SKIPPED_MODES],
         })
         for e in page["edges"]:
             edges[(e["from"], e["to"])] = {"from": e["from"], "to": e["to"],
@@ -595,6 +604,8 @@ def load_snapshot(path):
 TYPES = ["normal", "fighting", "flying", "poison", "ground", "rock", "bug", "ghost", "steel", "fire", "water",
          "grass", "electric", "psychic", "ice", "dragon", "dark", "fairy"]
 OFF_TYPE_TOP = 50     # only off-type attackers this high in a type's list are kept
+# On the Pokémon pages but left out of the app, which shows GO Hub's Raid Attacker list instead
+SKIPPED_MODES = {"Overall Attacker"}
 BEST_LISTS = {"Raid Attacker": "raid-attackers", "Gym Defender": "gym-defenders"}   # mode -> /best/ page
 
 
@@ -660,7 +671,8 @@ def refresh_snapshot(path, cache_dir, workers=4, delay=0.2):
     """Re-scrape the whole site and replace the snapshot file atomically.
 
     Returns (ok, message). The old file is kept if the new scrape looks
-    incomplete (fewer than 90% of the old page count, >5% of pages failed, or
+    incomplete or misread (fewer than 90% of the old page count, >5% of pages failed,
+    a number where a mode name should be, or
     fewer than 90% of the old number of rankings, or more than 1% of the Pokémon
     without a name, which is what a change in the site's markup looks like), so a
     bad night never wipes the data.
@@ -684,6 +696,11 @@ def refresh_snapshot(path, cache_dir, workers=4, delay=0.2):
     new_r, old_r = count(new), count(old) if old else 0
     if new_r < 0.9 * old_r:
         return False, (f"kept old data: new scrape found {new_r} rankings, old had {old_r}; "
+                       "the site's markup may have changed (see parse_rankings in pogo_tiers.py)")
+    odd = sorted({r["mode"] for p in new["per_pokemon"] for r in p["rankings"]
+                  if not re.search(r"[^\W\d_]", r["mode"])})
+    if odd:
+        return False, (f"kept old data: {len(odd)} mode names have no letters (e.g. {', '.join(odd[:5])}); "
                        "the site's markup may have changed (see parse_rankings in pogo_tiers.py)")
     nameless = unnamed(new)
     if len(nameless) > 0.01 * len(new["per_pokemon"]):

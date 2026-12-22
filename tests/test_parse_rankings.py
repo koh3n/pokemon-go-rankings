@@ -26,6 +26,15 @@ class ParseRankings(unittest.TestCase):
         self.assertEqual(parse(html), ([{"mode": "Water-type", "tier": "F", "rank": 218},
                                         {"mode": "Great League", "tier": "A+", "rank": 8}], ["Raid Attacker"]))
 
+    def test_rank_before_tier(self):
+        # December 2026 markup: "#", the number, then the tier. The number used to be saved as the mode name
+        html = ('<h3>X\'s Tier Ranking</h3><div class="g96BoW_tierRankingsContainer">'
+                '<a><span>Gym Defender</span><span>#<!-- -->219</span><span>F Tier</span></a>'
+                '<a><span>Raid Attacker</span><span>Not ranked</span></a>'
+                '<a><span>Fire-type</span><span>#40</span><span>SS Tier</span></a></div>')
+        self.assertEqual(parse(html), ([{"mode": "Gym Defender", "tier": "F", "rank": 219},
+                                        {"mode": "Fire-type", "tier": "SS", "rank": 40}], ["Raid Attacker"]))
+
     def test_tiles_after_a_meta_analysis_blurb(self):
         # the tiles are in their own container, past headings inside the blurb's dialog
         html = ('<h3 id="tier-ranking">X\'s Tier Ranking &amp; Meta Analysis</h3><section><dialog><h2>PvE Analysis</h2>'
@@ -115,6 +124,14 @@ class RefreshSafeguard(unittest.TestCase):
         ok, msg, saved = self.refresh(old, self.snapshot(3), lists_failed=["ghost"])
         self.assertFalse(ok)
         self.assertIn("ghost", msg)
+        self.assertEqual(saved, old)
+
+    def test_keeps_old_data_when_a_mode_is_a_number(self):
+        old, new = self.snapshot(3), self.snapshot(3)
+        new["per_pokemon"][0]["rankings"] = [{"mode": "1279", "tier": "F", "rank": None}] * 3
+        ok, msg, saved = self.refresh(old, new)
+        self.assertFalse(ok)
+        self.assertIn("1279", msg)
         self.assertEqual(saved, old)
 
     def test_keeps_old_data_when_names_are_missing(self):
