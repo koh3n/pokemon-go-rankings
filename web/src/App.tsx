@@ -3,11 +3,14 @@ import { EvolutionTree } from './components/EvolutionTree'
 import { IvCard } from './components/IvSection'
 import { MovesetSection, type TypeRank } from './components/MovesetSection'
 import { NameInput } from './components/NameInput'
+import { RegionGroups } from './components/RegionGroups'
+import { Sprite } from './components/Sprite'
 import { TierTable } from './components/TierTable'
 import { DEFAULT_CAP, IvRanker, LEVEL_CAPS, type IvData } from './lib/ivrank'
 import type { MovesetData } from './lib/movesets'
 import { parseIvs, runSearch, type SearchResult } from './lib/search'
 import { trackSearch } from './lib/track'
+import { ORIGINAL, lineRegions, rankingsByRegion, regionOf, regionOfForm } from './lib/regions'
 import { FORM_GROUPS, type EvoNode, type Snapshot } from './lib/tiers'
 import type { ListRow } from './lib/movesets'
 
@@ -53,7 +56,8 @@ export default function App() {
   const [forms, setForms] = useState<Set<string>>(() => new Set(FORM_GROUPS))
   const [status, setStatus] = useState<{ text: string; error: boolean }>({ text: '', error: false })
   const [result, setResult] = useState<SearchResult | null>(null)
-  const [group, setGroup] = useState('normal')
+  const [region, setRegion] = useState<string | null>(null)
+  const [group, setGroup] = useState('normal') // the form within the region
   const [mode, setMode] = useState('')
   // "IV spreads" links: which section to open, plus extra sections for Pokémon outside the tree
   const [ivReq, setIvReq] = useState<{ name: string; nonce: number }>({ name: '', nonce: 0 })
@@ -71,6 +75,7 @@ export default function App() {
         const res = runSearch(d.snap, d.ranker, text, formSet.size ? [...formSet] : 'none', ivs, capValue)
         if (track) trackSearch(text)
         setResult(res)
+        setRegion(null)
         setGroup('normal')
         setMode('')
         setExtras([])
@@ -110,10 +115,11 @@ export default function App() {
       .catch((e: Error) => setLoadError(e.message))
   }, [search])
 
-  const groups = useMemo(
-    () => (result ? ['normal', ...FORM_GROUPS].filter((g) => result.rankings[g]?.length) : []),
-    [result],
-  )
+  const byRegions = useMemo(() => (result ? rankingsByRegion(result) : []), [result])
+  // until one is picked, show the region of the Pokémon that was searched for
+  const searchedRegion = result ? regionOfForm(result.resolved_slug, lineRegions(result.evolution_tree)) : ORIGINAL
+  const active = byRegions.find((r) => r.region === (region ?? searchedRegion)) ?? byRegions[0]
+  const groups = ['normal', ...FORM_GROUPS].filter((g) => active?.forms.has(g))
   const activeGroup = groups.includes(group) ? group : (groups[0] ?? 'normal')
   const root = result?.evolution_tree[0]
   const sections = useMemo(() => {
@@ -121,6 +127,9 @@ export default function App() {
     const names = treeNames(result.evolution_tree)
     return [...names, ...extras.filter((n) => !names.includes(n))]
   }, [result, extras])
+
+  const regions = useMemo(() => lineRegions(result?.evolution_tree ?? []), [result])
+  const regionFor = useCallback((nameOrSlug: string) => regions.get(nameOrSlug) ?? regionOf(nameOrSlug), [regions])
 
   const openIv = useCallback(
     (name: string) => {
@@ -258,7 +267,26 @@ export default function App() {
               <div className="toolbar">
                 <h2 style={{ margin: 0 }}>{root ? `${root.name} line` : result.query}</h2>
               </div>
-              <div className="tabs" role="tablist">
+              {byRegions.length > 1 && (
+                <div className="regions" role="group" aria-label="Region">
+                  {byRegions.map((r) => (
+                    <button
+                      key={r.region}
+                      type="button"
+                      className={`region-pick region-${r.region.toLowerCase()}`}
+                      aria-pressed={r === active}
+                      onClick={() => {
+                        setRegion(r.region)
+                        setMode('')
+                      }}
+                    >
+                      <Sprite dex={r.slug} big />
+                      {r.region}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="tabs" role="tablist" aria-label="Form">
                 {(groups.length ? groups : ['normal']).map((g) => (
                   <button
                     key={g}
@@ -272,13 +300,14 @@ export default function App() {
                     }}
                   >
                     {label(g)}
-                    <small>{(result.rankings[g] ?? []).length}</small>
+                    <small>{active?.forms.get(g)?.rows.length ?? 0}</small>
                   </button>
                 ))}
               </div>
               <TierTable
-                result={result}
-                group={activeGroup}
+                rankings={active?.forms.get(activeGroup)}
+                scope={`${result.query}|${active?.region}|${activeGroup}`}
+                hasIvs={!!result.ivs}
                 mode={mode}
                 onMode={setMode}
                 onIv={openIv}
@@ -296,6 +325,7 @@ export default function App() {
                 searched={result.iv?.find((m) => m.selected)?.name}
                 keyPrefix={`${result.query}|${result.ivs?.values.join('/')}|${result.ivs?.cap}`}
                 open={ivReq}
+                region={regionFor}
               />
             )}
 
@@ -311,18 +341,22 @@ export default function App() {
                   The best moveset for each Pokémon in PvE.
                 </p>
                 <div>
-                  {moveSections.map((m) => (
-                    <MovesetSection
-                      key={`${result.query}|${m.slug}`}
-                      slug={m.slug}
-                      name={m.name}
-                      data={data.movesets!}
-                      ranked={rankedTypes.get(m.slug) ?? []}
-                      lists={typeLists}
-                      openNonce={moveReq.slug === m.slug ? moveReq.nonce : 0}
-                      preset={moveReq.slug === m.slug ? moveReq.type : undefined}
-                    />
-                  ))}
+                  <RegionGroups items={moveSections} region={(m) => regionFor(m.slug)}>
+                    {(list) =>
+                      list.map((m) => (
+                        <MovesetSection
+                          key={`${result.query}|${m.slug}`}
+                          slug={m.slug}
+                          name={m.name}
+                          data={data.movesets!}
+                          ranked={rankedTypes.get(m.slug) ?? []}
+                          lists={typeLists}
+                          openNonce={moveReq.slug === m.slug ? moveReq.nonce : 0}
+                          preset={moveReq.slug === m.slug ? moveReq.type : undefined}
+                        />
+                      ))
+                    }
+                  </RegionGroups>
                 </div>
               </div>
             )}

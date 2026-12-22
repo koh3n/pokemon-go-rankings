@@ -1,5 +1,7 @@
 import type { EvoNode } from '../lib/tiers'
 import { ExtraLinks } from './ExtraLinks'
+import { regionOf } from '../lib/regions'
+import { RegionGroups } from './RegionGroups'
 import { Sprite } from './Sprite'
 
 function Node({
@@ -63,10 +65,14 @@ export function EvolutionTree({
   hasMoves?: (slug: string) => boolean
 }) {
   return (
-    <ul className="tree">
-      {roots.map((n) => (
-        <Node key={n.slug} n={n} labelOf={labelOf} onIv={onIv} onMoves={onMoves} hasMoves={hasMoves} />
-      ))}
-    </ul>
+    <RegionGroups items={roots} region={(n) => regionOf(n.slug)}>
+      {(list) => (
+        <ul className="tree">
+          {list.map((n) => (
+            <Node key={n.slug} n={n} labelOf={labelOf} onIv={onIv} onMoves={onMoves} hasMoves={hasMoves} />
+          ))}
+        </ul>
+      )}
+    </RegionGroups>
   )
 }

@@ -99,6 +99,10 @@ export function norm(text: string): string {
     .replace(/[^a-z0-9]+/g, '')
 }
 
+/** Best tier first, then best rank. */
+export const byTier = (a: { tier: string; rank: number | null }, b: { tier: string; rank: number | null }) =>
+  (TIER_INDEX.get(a.tier) ?? TIER_ORDER.length) - (TIER_INDEX.get(b.tier) ?? TIER_ORDER.length) || (a.rank ?? 1e9) - (b.rank ?? 1e9)
+
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
 function groupRankings(per: SnapshotPokemon[]): Record<string, RankRow[]> {
@@ -118,8 +122,7 @@ function groupRankings(per: SnapshotPokemon[]): Record<string, RankRow[]> {
   for (const [g, items] of Object.entries(byGroup)) {
     items.sort(
       (a, b) =>
-        (TIER_INDEX.get(a.tier) ?? TIER_ORDER.length) - (TIER_INDEX.get(b.tier) ?? TIER_ORDER.length) ||
-        (a.rank ?? 1e9) - (b.rank ?? 1e9) ||
+        byTier(a, b) ||
         a.dex - b.dex ||
         cmp(a.mode, b.mode),
     )

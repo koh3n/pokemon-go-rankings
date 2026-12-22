@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { modeLabel, pctClass } from '../lib/format'
-import type { SearchResult } from '../lib/search'
+import type { FormRankings } from '../lib/regions'
 import { BASE } from '../lib/tiers'
 import { ExtraLinks } from './ExtraLinks'
 import { Sprite } from './Sprite'
@@ -8,35 +8,37 @@ import { Sprite } from './Sprite'
 const PAGE_SIZE = 5
 
 export function TierTable({
-  result,
-  group,
+  rankings,
+  scope: view,
+  hasIvs,
   mode,
   onMode,
   onIv,
   onMoves,
   hasMoves,
 }: {
-  result: SearchResult
-  group: string
+  rankings: FormRankings | undefined
+  scope: string // changes with the search, region or form: back to the first page
+  hasIvs: boolean
   mode: string
   onMode: (m: string) => void
   onIv: (name: string) => void
   onMoves?: (slug: string, name: string, type?: string) => void
   hasMoves?: (slug: string) => boolean
 }) {
-  const all = useMemo(() => result.rankings[group] ?? [], [result, group])
+  const all = useMemo(() => rankings?.rows ?? [], [rankings])
   const modes = useMemo(() => [...new Set(all.map((r) => r.mode))], [all])
   const active = modes.includes(mode) ? mode : ''
   const rows = active ? all.filter((r) => r.mode === active) : all
-  const hasIv = !!result.ivs && rows.some((r) => r.iv)
-  // five rankings per page; the page resets whenever the search, group or mode changes
-  const scope = `${result.query}|${group}|${active}`
+  const hasIv = hasIvs && rows.some((r) => r.iv)
+  // five rankings per page; the page resets whenever the search, region, form or mode changes
+  const scope = `${view}|${active}`
   const [pageState, setPageState] = useState({ scope, page: 0 })
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
   const page = pageState.scope === scope ? Math.min(pageState.page, pages - 1) : 0
   const goTo = (p: number) => setPageState({ scope, page: p })
   const shown = rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
-  const unranked = result.per_pokemon.filter((p) => p.group === group && p.unranked_modes.length)
+  const unranked = (rankings?.pokemon ?? []).filter((p) => p.unranked_modes.length)
 
   return (
     <>

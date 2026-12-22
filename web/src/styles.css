@@ -136,3 +136,16 @@ details.ivsec>summary .spr{width:32px;height:32px;margin-right:8px}
 .tier-close{display:flex;align-items:center;flex-wrap:wrap;gap:0 4px}
 .ivbody .tiers.one{margin-bottom:12px}
 .ivbody .tiers.one + .hint{margin-top:0}
+/* heading above each region's Pokémon when a list mixes original and regional forms */
+.region,.region-pick{--rc:var(--muted)}
+.region{margin:18px 0 6px;padding:5px 10px;border-left:4px solid var(--rc);border-radius:4px;
+  background:var(--chip);font-size:13px;font-weight:700}
+.region:first-child{margin-top:6px}
+.region-alolan{--rc:#0ea5e9} .region-galarian{--rc:#d946ef} .region-hisuian{--rc:#d97706} .region-paldean{--rc:#16a34a}
+.region+details.ivsec{border-top:0}
+/* the region switch above the form pills */
+.regions{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:14px}
+.region-pick{display:flex;align-items:center;justify-content:center;gap:4px;padding:8px 12px;border:2px solid var(--line);
+  border-radius:12px;font-size:15px;font-weight:600;color:var(--muted)}
+.region-pick:hover{border-color:var(--rc)}
+.region-pick[aria-pressed=true]{border-color:var(--rc);background:color-mix(in srgb,var(--rc) 14%,var(--card));color:var(--text)}

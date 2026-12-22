@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { LEAGUES, LEVEL_CAPS, type IvRanker, type LeagueKey, type Mon, type SpreadRow } from '../lib/ivrank'
 import { pctClass } from '../lib/format'
+import { RegionGroups } from './RegionGroups'
 import { Sprite } from './Sprite'
 
 const PAGE = 100
@@ -211,7 +212,7 @@ export function IvSection({
   return (
     <details className="ivsec" ref={ref} onToggle={(e) => e.currentTarget.open && setOpened(true)}>
       <summary>
-        <Sprite dex={(mon?.id ?? 0) % 10000} />
+        <Sprite dex={(mon?.id ?? 0) % 10000} form={name} />
         {name}
         {searched && <small className="searched">searched</small>}
         {ranks && (
@@ -240,6 +241,7 @@ export function IvCard({
   searched,
   keyPrefix,
   open,
+  region,
 }: {
   names: string[]
   ranker: IvRanker
@@ -248,6 +250,7 @@ export function IvCard({
   searched?: string // PvPoke name of the Pokémon that was searched for
   keyPrefix: string
   open: { name: string; nonce: number } // an "IV spreads" link was clicked
+  region: (name: string) => string | null | undefined
 }) {
   const ref = useRef<HTMLDetailsElement>(null)
 
@@ -267,17 +270,21 @@ export function IvCard({
           : 'Expand a Pokémon to see every IV spread, best first. Enter your IVs above to see where yours rank.'}
       </p>
       <div>
-        {names.map((name) => (
-          <IvSection
-            key={`${keyPrefix}|${name}`}
-            name={name}
-            ranker={ranker}
-            ivs={ivs}
-            initialCap={cap}
-            searched={!!searched && ranker.findExact(name)?.name === searched}
-            openNonce={open.name === name.toLowerCase() ? open.nonce : 0}
-          />
-        ))}
+        <RegionGroups items={names} region={region}>
+          {(list) =>
+            list.map((name) => (
+              <IvSection
+                key={`${keyPrefix}|${name}`}
+                name={name}
+                ranker={ranker}
+                ivs={ivs}
+                initialCap={cap}
+                searched={!!searched && ranker.findExact(name)?.name === searched}
+                openNonce={open.name === name.toLowerCase() ? open.nonce : 0}
+              />
+            ))
+          }
+        </RegionGroups>
       </div>
     </details>
   )
