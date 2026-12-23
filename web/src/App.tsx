@@ -189,10 +189,6 @@ export default function App() {
     <>
       <main>
         <h1>GO Tier Lookup</h1>
-        <p className="sub">
-          Tier rankings for a Pokémon, its whole evolution line and its forms — from db.pokemongohub.net (league and Little Cup tiers
-          from pvpoke.com), with IV spreads calculated in your browser.
-        </p>
 
         <div className="card">
           <form
