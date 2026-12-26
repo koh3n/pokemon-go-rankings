@@ -69,9 +69,12 @@ class Formula(unittest.TestCase):
 class Parser(unittest.TestCase):
     def page(self):
         moves = [move(10, "Lick", "ghost", 5, 6, 500, 1, legacy=1, stab=True),
-                 move(11, "Sludge Bomb", "poison", 85, 50, 2500, 0, stab=True)]
+                 move(11, "Sludge Bomb", "poison", 85, 50, 2500, 0, stab=True),
+                 move(12, "Focus Blast", "fighting", 40, 33, 2000, 0),
+                 move(13, "Hidden Power", "ghost", 15, 15, 1500, 1)]
         for m in moves:
-            m.update({"damageWindow": 200, "hasStab": int(m["hasStab"])})
+            m["damageWindow"] = 200
+            del m["hasStab"]                # GO Hub's pages don't include it
         results = [{"order": "1.", "qm": {"id": 10, "name": "Lick", "type": "ghost", "isLegacy": 1},
                     "cm": {"id": 11, "name": "Sludge Bomb", "type": "poison", "isLegacy": 0},
                     "dps": 15.4, "tdo": 225.0, "score": 13.2},
@@ -87,8 +90,13 @@ class Parser(unittest.TestCase):
     def test_extracts_pokemon_moves_and_results(self):
         p = movesets.parse_moveset_props(self.page())
         self.assertEqual(p["pokemon"]["name"], "Gengar")
-        self.assertEqual({m["name"] for m in p["moves"]}, {"Lick", "Sludge Bomb"})
+        self.assertEqual({m["name"] for m in p["moves"]}, {"Lick", "Sludge Bomb", "Focus Blast", "Hidden Power"})
         self.assertEqual(len(p["results"]), 2)
+
+    def test_same_type_bonus_comes_from_the_pokemons_types(self):
+        p = movesets.parse_moveset_props(self.page())
+        self.assertEqual({m["name"]: m["hasStab"] for m in p["moves"]},
+                         {"Lick": True, "Sludge Bomb": True, "Focus Blast": False, "Hidden Power": False})
 
     def test_resolves_references(self):
         p = movesets.parse_moveset_props(self.page())
