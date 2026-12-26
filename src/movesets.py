@@ -59,6 +59,10 @@ def parse_moveset_props(html):
 
     for r in results:
         r["qm"], r["cm"] = resolve(r["qm"]), resolve(r["cm"])
+    # the pages no longer say which moves get the same-type bonus, so work it out from the Pokémon's types
+    types = {pokemon["type1"], pokemon.get("type2")}
+    for m in moves:
+        m["hasStab"] = m["type"] in types and m["name"] != "Hidden Power"
     return {"pokemon": pokemon, "moves": moves, "results": results}
 
 
