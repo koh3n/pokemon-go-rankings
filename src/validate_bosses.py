@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import moveset_model as mm  # noqa: E402
+import validate_model  # noqa: E402
 
 FIXTURE = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "boss_truth.json"
 
@@ -37,10 +38,11 @@ def main():
     ap.add_argument("--props-dir", required=True)
     args = ap.parse_args()
     fx = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    weights = mm.fit_type_weights(validate_model.load(args.props_dir))
     pk = {}
     for slug in fx["tables"]:
         p = json.loads((Path(args.props_dir) / f"{slug}.json").read_text(encoding="utf-8"))
-        pk[slug] = (mm.fit_k(p), {m["name"]: m for m in p["moves"]})
+        pk[slug] = (mm.fit_k(p, weights), {m["name"]: m for m in p["moves"]})
 
     def rows_for(slug, boss):
         k, by = pk[slug]
@@ -59,7 +61,7 @@ def main():
     for boss, types in fx["boss_types"].items():
         mults = mm.multipliers_for_boss(*types)
         best_r, best = None, None
-        for r in [x / 20 for x in range(3, 160)]:           # the boss's Defense relative to GO Hub's neutral dummy
+        for r in [x / 20 for x in range(3, 160)]:           # the boss's Defense relative to GO Hub's average boss
             errs = [table_error(s, boss, mults, r) for s in fx["tables"]]
             if None in errs:
                 continue

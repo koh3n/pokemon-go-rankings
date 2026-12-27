@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-How closely does moveset_model.py reproduce GO Hub's neutral-boss numbers?
+How closely does moveset_model.py reproduce GO Hub's default moveset ranking?
 
     python src/validate_model.py --props-dir /path/to/props
 
-For every Pokémon: fit K, predict DPS for every moveset and compare with GO Hub's.
+Fit the type weights of that ranking, then for every Pokémon: fit K, predict DPS for every moveset and compare with GO Hub's.
 Reports the DPS error, whether our best moveset is GO Hub's best (or within 2% of it
 by GO Hub's own numbers), and how often GO Hub's best is in our top three.
 """
@@ -27,16 +27,16 @@ def load(props_dir):
     return out
 
 
-def evaluate(props):
-    k, fac = mm.fit_k(props), mm.edps_factor(props)
+def evaluate(props, weights=None):
+    k, fac = mm.fit_k(props, weights), mm.edps_factor(props)
     if k is None or fac is None:
         return None
     by = {m["id"]: m for m in props["moves"]}
     rows = [r for r in props["results"] if r["dps"] > 0.5 and r["cm"]["name"] not in mm.UNUSABLE
             and r["qm"]["id"] in by and r["cm"]["id"] in by]
-    errs = [abs(mm.cycle_dps(by[r["qm"]["id"]], by[r["cm"]["id"]], k) / r["dps"] - 1) * 100 for r in rows]
+    errs = [abs(mm.cycle_dps(by[r["qm"]["id"]], by[r["cm"]["id"]], k, weights) / r["dps"] - 1) * 100 for r in rows]
     truth = sorted(rows, key=lambda r: -r["dps"])
-    ours = mm.rank_movesets(props, k, fac)
+    ours = mm.rank_movesets(props, k, fac, weights)
     best_truth = (truth[0]["qm"]["id"], truth[0]["cm"]["id"])
     our_top = [(a["id"], b["id"]) for a, b, _, _ in ours[:3]]
     # GO Hub's eDPS for the moveset we picked as best, relative to GO Hub's real best
@@ -51,7 +51,9 @@ def main():
     ap.add_argument("--props-dir", required=True)
     args = ap.parse_args()
     data = load(args.props_dir)
-    res = {slug: evaluate(p) for slug, p in data.items()}
+    weights = mm.fit_type_weights(data)
+    print("type weights:", {t: round(w, 3) for t, w in sorted(weights.items(), key=lambda x: -x[1])})
+    res = {slug: evaluate(p, weights) for slug, p in data.items()}
     res = {s: r for s, r in res.items() if r}
     means = sorted(r["mean"] for r in res.values())
     loss = sorted(r["loss"] for r in res.values())

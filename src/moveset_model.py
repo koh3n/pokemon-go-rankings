@@ -8,8 +8,9 @@ Cycle               a charged move needs charged_energy / fast_energy fast moves
 DPS                 (n * fast_damage + charged_damage) / (n * fast_time + charged_time)
 
 K is the attacker's Attack divided by the boss's Defense. It differs per Pokémon (level,
-Shadow and Mega boosts) so it is fitted to GO Hub's own neutral-boss numbers for that Pokémon
-(fit_k). eDPS is DPS reduced by a fixed time penalty per faint; because the Pokémon's survival
+Shadow and Mega boosts) so it is fitted to GO Hub's own default ranking for that Pokémon (fit_k).
+That ranking averages type matchups over a pool of raid bosses, so some move types hit harder in it than
+others; fit_type_weights works out by how much, and the fits take that back out. eDPS is DPS reduced by a fixed time penalty per faint; because the Pokémon's survival
 time doesn't depend on its own damage, eDPS = DPS * f with one constant f per Pokémon.
 
 This is an independent implementation of the public Dialgadex-style formulas, checked against
@@ -106,20 +107,99 @@ def split_moves(props):
     return [m for m in moves if m["isQuickMove"]], [m for m in moves if not m["isQuickMove"]]
 
 
-def fit_k(props):
-    """Scale K that best reproduces GO Hub's neutral DPS for every one of this Pokémon's movesets."""
+def _ranked_rows(props):
+    """[(fast, charged, GO Hub's DPS)] for this Pokémon's usable movesets."""
     by_id = {m["id"]: m for m in props["moves"]}
-    rows = [(by_id[r["qm"]["id"]], by_id[r["cm"]["id"]], r["dps"]) for r in props["results"]
+    return [(by_id[r["qm"]["id"]], by_id[r["cm"]["id"]], r["dps"]) for r in props["results"]
             if r["qm"]["id"] in by_id and r["cm"]["id"] in by_id and r["dps"] > 0.5
             and r["cm"]["name"] not in UNUSABLE]
-    if not rows:
-        return None
 
+
+def _solve(a, b):
+    """Solve the symmetric positive-definite system a x = b (Gaussian elimination)."""
+    n = len(b)
+    m = [row[:] + [y] for row, y in zip(a, b)]
+    for i in range(n):
+        for r in range(i + 1, n):
+            q = m[r][i] / m[i][i]
+            for c in range(i, n + 1):
+                m[r][c] -= q * m[i][c]
+    x = [0.0] * n
+    for i in reversed(range(n)):
+        x[i] = (m[i][n] - sum(m[i][c] * x[c] for c in range(i + 1, n))) / m[i][i]
+    return x
+
+
+MIN_SURVIVAL = 8.0      # seconds; Pokémon that faint sooner barely use charged moves, so they'd skew the weights
+
+
+def fit_type_weights(props_by_slug, rounds=8):
+    """{type: how hard its moves hit in GO Hub's default ranking}, averaging 1 (geometric mean).
+
+    Least squares on log DPS over all Pokémon at once, with a free scale K per Pokémon, so only the
+    differences between a Pokémon's own movesets count. The weights come out as 1 if the ranking is neutral.
+    """
+    index = {t: i for i, t in enumerate(TYPES)}
+    size = len(TYPES)
+    groups = []
+    for props in props_by_slug.values():
+        if any(r["dps"] > 0.5 and r["tdo"] / r["dps"] < MIN_SURVIVAL for r in props["results"]):
+            continue
+        rows = [(f, c, d) for f, c, d in _ranked_rows(props) if f["energy"] > 0]
+        if len(rows) > 1:
+            groups.append(rows)
+    g = [0.0] * size                                        # log weights
+    for _ in range(rounds):
+        weights = {t: math.exp(g[i]) for t, i in index.items()}
+        # a tiny ridge pins the overall scale, which K absorbs
+        a = [[1e-6 if i == j else 0.0 for j in range(size)] for i in range(size)]
+        b = [0.0] * size
+        for rows in groups:
+            k = _fit_scale(rows, weights)
+            jac_w, res_w, ww = [0.0] * size, 0.0, 0.0
+            for f, c, d in rows:
+                n = c["energy"] / f["energy"]
+                if c["energy"] >= 100:
+                    n = math.ceil(n - 1e-9)
+                fast = n * (hit(f, k, weights[f["type"]]) - 0.5)
+                charged = hit(c, k, weights[c["type"]]) - 0.5
+                total = fast + charged + 0.5 * n + 0.5
+                res = math.log(d / cycle_dps(f, c, k, weights))
+                part = ((index[f["type"]], fast / total), (index[c["type"]], charged / total))
+                w = (fast + charged) / total                # d log(DPS) / d log(K)
+                ww += w * w
+                res_w += w * res
+                for i, x in part:
+                    jac_w[i] += w * x
+                    b[i] += x * res
+                    for j, y in part:
+                        a[i][j] += x * y
+            used = [i for i in range(size) if jac_w[i]]
+            for i in used:                                  # project out this Pokémon's own scale
+                b[i] -= jac_w[i] * res_w / ww
+                for j in used:
+                    a[i][j] -= jac_w[i] * jac_w[j] / ww
+        step = _solve(a, b)
+        g = [x + s for x, s in zip(g, step)]
+        mean = sum(g) / size
+        g = [x - mean for x in g]
+        if max(map(abs, step)) < 1e-4:
+            break
+    return {t: math.exp(g[i]) for t, i in index.items()}
+
+
+def fit_k(props, weights=None):
+    """Scale K that best reproduces GO Hub's DPS for every one of this Pokémon's movesets."""
+    rows = _ranked_rows(props)
+    return _fit_scale(rows, weights) if rows else None
+
+
+def _fit_scale(rows, weights):
     def err(k):
-        return sum(math.log(cycle_dps(f, c, k) / d) ** 2 for f, c, d in rows)
+        return sum(math.log(cycle_dps(f, c, k, weights) / d) ** 2 for f, c, d in rows)
 
     lo, hi = 0.05, 20.0
-    for _ in range(70):                       # golden-section search on a unimodal error
+    for _ in range(40):                       # golden-section search on a unimodal error
         a, b = lo + (hi - lo) * 0.382, lo + (hi - lo) * 0.618
         lo, hi = (lo, b) if err(a) < err(b) else (a, hi)
     return (lo + hi) / 2
@@ -153,12 +233,12 @@ STEPS = (1.0, 1.6, 2.56)                  # neutral, super effective, double sup
 MAX_FIT_ERROR = 8.0                       # % mean DPS error above which the tier view is hidden
 
 
-def build_dataset(props_by_slug, fit_error):
+def build_dataset(props_by_slug, fit_error, weights=None):
     """Compact data for the web app. Move stats are the same for every Pokémon, so they are stored once;
     the same-type bonus is recomputed from the Pokémon's types, so only legacy flags are per Pokémon."""
     moves, pokemon = {}, {}
     for slug, props in sorted(props_by_slug.items()):
-        k, f = fit_k(props), edps_factor(props)
+        k, f = fit_k(props, weights), edps_factor(props)
         if k is None or f is None:
             continue
         pk = props["pokemon"]
