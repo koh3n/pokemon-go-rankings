@@ -66,6 +66,36 @@ class Formula(unittest.TestCase):
         self.assertTrue(all(c["name"] != "Frustration" for _, c, _, _ in ranked))
 
 
+class TypeWeights(unittest.TestCase):
+    def props(self, weights):
+        """Pokémon whose published DPS was made with the given type weights."""
+        out = {}
+        for i, t in enumerate(mm.TYPES):
+            other = mm.TYPES[(i + 1) % len(mm.TYPES)]
+            moves = [move(1, "Jab", t, 8, 9, 1000, 1, stab=True), move(2, "Poke", other, 6, 8, 500, 1),
+                     move(3, "Slam", t, 90, 50, 2500, 0, stab=True), move(4, "Crash", other, 150, 100, 3000, 0)]
+            results = []
+            for f in moves[:2]:
+                for c in moves[2:]:
+                    dps = mm.cycle_dps(f, c, 1 + i / 10, weights)
+                    results.append({"qm": f, "cm": c, "dps": dps, "tdo": dps * 20, "score": dps * 0.9})
+            out[str(i)] = {"moves": moves, "results": results}
+        return out
+
+    def test_recovers_the_weights_behind_a_ranking(self):
+        raw = {t: 1 + 0.02 * i for i, t in enumerate(mm.TYPES)}
+        mean = math.exp(sum(map(math.log, raw.values())) / len(raw))
+        props = self.props(raw)
+        fitted = mm.fit_type_weights(props)
+        for t in mm.TYPES:
+            self.assertAlmostEqual(fitted[t], raw[t] / mean, places=3)
+        self.assertAlmostEqual(mm.fit_k(props["5"], fitted), 1.5 * mean, places=2)
+
+    def test_a_neutral_ranking_needs_no_weights(self):
+        for w in mm.fit_type_weights(self.props(None)).values():
+            self.assertAlmostEqual(w, 1.0, places=3)
+
+
 class Parser(unittest.TestCase):
     def page(self):
         moves = [move(10, "Lick", "ghost", 5, 6, 500, 1, legacy=1, stab=True),

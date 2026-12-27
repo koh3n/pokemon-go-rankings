@@ -6,7 +6,7 @@ Download every Pokémon page and build data/movesets.json from the moveset data 
     python src/refresh_movesets.py --props-dir DIR     # also keep the raw per-page data in DIR (reused next time)
     python src/refresh_movesets.py --props-dir DIR --offline   # rebuild from what is already in DIR
 
-Each page holds the Pokémon's types and stats, its moves, and GO Hub's neutral-boss ranking of every
+Each page holds the Pokémon's types and stats, its moves, and GO Hub's default ranking of every
 moveset. moveset_model.py fits a calculator to that ranking so the web app can re-rank movesets for other
 effectiveness multipliers. The old file is kept if the new data looks incomplete.
 """
@@ -65,12 +65,13 @@ def load_props(props_dir):
 def write_dataset(props_dir, out_path):
     """Fit the calculator for every Pokémon and write the compact dataset; keep the old file if it shrank."""
     props = load_props(props_dir)
+    weights = moveset_model.fit_type_weights(props)
     errors = {}
     for slug, p in props.items():
-        r = validate_model.evaluate(p)
+        r = validate_model.evaluate(p, weights)
         if r:
             errors[slug] = r["mean"]
-    data = moveset_model.build_dataset(props, errors)
+    data = moveset_model.build_dataset(props, errors, weights)
     out = Path(out_path)
     old_n = 0
     if out.exists():

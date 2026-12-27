@@ -3,7 +3,7 @@ Moveset data from a GO Hub Pokémon page.
 
 Each page embeds, for its Pokémon: the types and base stats, every move it can
 learn (power, energy, duration, legacy flag, same-type flag) and GO Hub's own
-neutral-boss ranking of every fast x charged combination (DPS, TDO, eDPS). This
+default ranking of every fast x charged combination (DPS, TDO, eDPS). This
 module pulls that block out of the page's Next.js payload. The calculator that
 re-ranks movesets for other effectiveness multipliers is in moveset_model.py.
 """
@@ -28,7 +28,7 @@ def _payload(html):
 def parse_moveset_props(html):
     """-> {"pokemon": {...}, "moves": [...], "results": [...]} or None if the page has no table.
 
-    results are GO Hub's neutral (25,000 HP dummy boss, level 40) rankings: one entry per
+    results are GO Hub's default rankings (level 40, averaged over a pool of raid bosses): one entry per
     fast/charged pair with qm / cm (move id, name, type, isLegacy), dps, tdo and score (eDPS).
     """
     blob = _payload(html)
