@@ -8,6 +8,8 @@ Look up Pokémon GO tier rankings (from [GO Hub](https://db.pokemongohub.net); t
 - PvP IV rank for Great/Ultra/Master League
 - PvE (raid attacker) IV rank
 - Evolution tree with forms
+- Top raid attackers for each of the 18 types, with their best movesets (`?type=fire`) and filters for Megas and Shadows
+- Top 100 of the Great, Ultra and Master League with PvPoke's movesets (`?league=great`)
 - Best PvE movesets vs neutral or type-weak bosses
 - All 4096 IV spreads per league and for raids, with your IVs highlighted and an IV finder
 - Shareable links (search is kept in the URL)
@@ -31,6 +33,7 @@ python src/refresh_data.py        # GO Hub rankings, then swaps the league tiers
 python src/pvpoke_tiers.py        # only re-apply the PvPoke league tiers to the saved rankings
 python src/refresh_iv_data.py     # PvPoke base stats
 python src/refresh_movesets.py    # movesets
+python src/pvpoke_movesets.py     # PvP movesets
 ```
 
 League tiers (Great, Ultra, Master, their Mega Edition versions and Little Cup) are PvPoke's ranking order turned into letters by percentile: S is the top 0.5% of a league's list, A+ the next 1.5%, A the next 4%, B the next 10%, C the next 20%, D the next 30% and F the rest. See `TIER_BANDS` in `src/pvpoke_tiers.py`.

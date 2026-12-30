@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { typeUrl } from '../lib/attackers'
+import { capitalize } from '../lib/format'
+import { inApp } from '../lib/links'
 import { Sprite } from './Sprite'
 import { TypeIcon } from './TypeIcon'
 import { MAX_FIT_ERROR, defaultType, hasTierView, moveTypes, neutralView, rankWithoutLegacy, superEffectiveAgainst, tierView, type ListRow, type MovesetData, type Pick, type TierResult } from '../lib/movesets'
@@ -9,9 +12,7 @@ export interface TypeRank {
   rank: number | null
 }
 
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
-
-function Moves({ p }: { p: Pick }) {
+export function Moves({ p }: { p: Pick }) {
   const star = (legacy: boolean) =>
     legacy ? (
       <abbr title="Legacy move: needs an Elite TM" style={{ textDecoration: 'none' }}>
@@ -48,7 +49,7 @@ function Badge({ r }: { r: TypeRank | undefined }) {
   ) : null
 }
 
-function TierCard({ title, mult, tier, rank, type }: { title: string; mult: string; tier: TierResult | undefined; rank?: TypeRank; type?: string }) {
+function TierCard({ title, mult, tier, rank, type, rankLink }: { title: string; mult: string; tier: TierResult | undefined; rank?: TypeRank; type?: string; rankLink?: { href: string; go: () => void } }) {
   const [best, second] = tier?.picks ?? []
   const against = type ? superEffectiveAgainst(type) : undefined
   const close = second && best && second.edps >= best.edps * 0.97
@@ -57,7 +58,14 @@ function TierCard({ title, mult, tier, rank, type }: { title: string; mult: stri
       <div className="tier-head">
         <b>{title}</b>
         <span className="tier-mult">
-          <Badge r={rank} /> {mult}
+          {rankLink ? (
+            <a href={rankLink.href} title="See it in this type's ranking" onClick={inApp(rankLink.go)}>
+              <Badge r={rank} />
+            </a>
+          ) : (
+            <Badge r={rank} />
+          )}{' '}
+          {mult}
         </span>
       </div>
       {best ? (
@@ -76,9 +84,9 @@ function TierCard({ title, mult, tier, rank, type }: { title: string; mult: stri
               <span>Super effective against</span>
               {against.length ? (
                 against.map((t) => (
-                  <span key={t} className="chip se-chip" title={cap(t)}>
+                  <span key={t} className="chip se-chip" title={capitalize(t)}>
                     <TypeIcon type={t} />
-                    {cap(t)}
+                    {capitalize(t)}
                   </span>
                 ))
               ) : (
@@ -94,7 +102,7 @@ function TierCard({ title, mult, tier, rank, type }: { title: string; mult: stri
   )
 }
 
-function Tiers({ data, slug, ranked, lists, preset }: { data: MovesetData; slug: string; ranked: TypeRank[]; lists: Map<string, ListRow[]>; preset?: string }) {
+function Tiers({ data, slug, ranked, lists, preset, onType }: { data: MovesetData; slug: string; ranked: TypeRank[]; lists: Map<string, ListRow[]>; preset?: string; onType: (type: string, slug: string) => void }) {
   // only the types GO Hub ranks this Pokémon for (and that it has a move of)
   const types = useMemo(() => moveTypes(data, slug).filter((t) => ranked.some((r) => r.type === t)), [data, slug, ranked])
   const [picked, setPicked] = useState<string | null>(null) // the user's own choice, if any
@@ -129,12 +137,15 @@ function Tiers({ data, slug, ranked, lists, preset }: { data: MovesetData; slug:
             {types.map((t) => (
               <button key={t} type="button" className="tab tab-type" role="tab" aria-selected={t === type} onClick={() => setPicked(t)}>
                 <TypeIcon type={t} />
-                {cap(t)}
+                {capitalize(t)}
               </button>
             ))}
           </div>
           <div className="tiers one">
-            <TierCard title={`Super effective ${cap(type)}`} mult="1.6×" tier={weak[1]} rank={rank} type={type} />
+            <TierCard title={`Super effective ${capitalize(type)}`} mult="1.6×" tier={weak[1]} rank={rank} type={type}
+              // the rank without legacy moves is an estimate that isn't on the type's page
+              rankLink={!hideLegacy && rank?.rank != null ? { href: typeUrl(type, slug), go: () => onType(type, slug) } : undefined}
+            />
           </div>
         </>
       )}
@@ -151,6 +162,7 @@ export function MovesetSection({
   lists,
   openNonce,
   preset,
+  onType,
 }: {
   slug: string
   name: string
@@ -159,6 +171,7 @@ export function MovesetSection({
   lists: Map<string, ListRow[]> // every Pokémon's ranking in each type's list
   openNonce: number
   preset?: string
+  onType: (type: string, slug: string) => void
 }) {
   const ref = useRef<HTMLDetailsElement>(null)
   const [opened, setOpened] = useState(false)
@@ -188,7 +201,7 @@ export function MovesetSection({
               before it can use a charged move), so there's no moveset view for it.
             </p>
           ) : (
-            <Tiers key={preset ?? 'default'} data={data} slug={slug} ranked={ranked} lists={lists} preset={preset} />
+            <Tiers key={preset ?? 'default'} data={data} slug={slug} ranked={ranked} lists={lists} preset={preset} onType={onType} />
           ))}
       </div>
     </details>

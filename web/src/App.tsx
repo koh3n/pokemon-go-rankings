@@ -5,9 +5,15 @@ import { MovesetSection, type TypeRank } from './components/MovesetSection'
 import { NameInput } from './components/NameInput'
 import { RegionGroups } from './components/RegionGroups'
 import { Sprite } from './components/Sprite'
+import { LeagueNav, LeagueRankings } from './components/LeagueRankings'
 import { TierTable } from './components/TierTable'
+import { TypeAttackers, TypeNav } from './components/TypeAttackers'
+import { boostedForm, typeOfMode, typeUrl, type Boosted } from './lib/attackers'
+import { capitalize } from './lib/format'
 import { DEFAULT_CAP, IvRanker, LEVEL_CAPS, type IvData } from './lib/ivrank'
-import type { MovesetData } from './lib/movesets'
+import { inApp } from './lib/links'
+import { LEAGUE_KEYS, LEAGUE_PAGES, leagueUrl, type League, type PvpData } from './lib/leagues'
+import { TYPES, type MovesetData } from './lib/movesets'
 import { parseIvs, runSearch, type SearchResult } from './lib/search'
 import { trackSearch } from './lib/track'
 import { ORIGINAL, lineRegions, rankingsByRegion, regionOf, regionOfForm } from './lib/regions'
@@ -27,10 +33,25 @@ const LABELS: Record<string, string> = {
 }
 const label = (g: string) => LABELS[g] ?? g
 
+/** Which rankings of a Pokémon are showing; kept in its history entry so Back returns to them. */
+interface View {
+  region: string | null
+  group: string
+  mode: string
+}
+
+/** A ranking page: a raid type or a PvP league, and the slug of the Pokémon to point out on it. */
+interface Page {
+  type?: string
+  league?: League
+  at?: string
+}
+
 interface Loaded {
   snap: Snapshot
   ranker: IvRanker
   movesets: MovesetData | null // optional: the rest of the site works without it
+  pvp: PvpData | null // optional too
 }
 
 function treeNames(nodes: EvoNode[], out: string[] = []): string[] {
@@ -56,6 +77,10 @@ export default function App() {
   const [forms, setForms] = useState<Set<string>>(() => new Set(FORM_GROUPS))
   const [status, setStatus] = useState<{ text: string; error: boolean }>({ text: '', error: false })
   const [result, setResult] = useState<SearchResult | null>(null)
+  const [page, setPage] = useState<Page | null>(null) // the ranking page that is open
+  const attackType = page?.type
+  const league = page?.league
+  const [hiddenForms, setHiddenForms] = useState<ReadonlySet<Boosted>>(new Set()) // left out of the ranking pages
   const [region, setRegion] = useState<string | null>(null)
   const [group, setGroup] = useState('normal') // the form within the region
   const [mode, setMode] = useState('')
@@ -67,14 +92,18 @@ export default function App() {
   const [moveExtras, setMoveExtras] = useState<{ slug: string; name: string }[]>([])
 
   const search = useCallback(
-    (d: Loaded, query: string, ivRaw: string, capValue: number, formSet: Set<string>, track = true) => {
+    (d: Loaded, query: string, ivRaw: string, capValue: number, formSet: Set<string>, track = true): SearchResult | undefined => {
       const text = query.trim()
-      if (!text) return setStatus({ text: 'Type a Pokémon name or number.', error: true })
+      if (!text) {
+        setStatus({ text: 'Type a Pokémon name or number.', error: true })
+        return
+      }
       try {
         const ivs = parseIvs(ivRaw)
         const res = runSearch(d.snap, d.ranker, text, formSet.size ? [...formSet] : 'none', ivs, capValue)
         if (track) trackSearch(text)
         setResult(res)
+        setPage(null)
         setRegion(null)
         setGroup('normal')
         setMode('')
@@ -85,7 +114,10 @@ export default function App() {
         setStatus({ text: '', error: false })
         const params = new URLSearchParams({ q: text })
         if (ivs) Object.entries({ iv: ivs.join('/'), cap: String(capValue) }).forEach(([k, v]) => params.set(k, v))
-        history.replaceState(null, '', `?${params}`)
+        // coming from a ranking page, keep that page in the history so Back returns to it
+        const now = new URLSearchParams(location.search)
+        history[now.has('type') || now.has('league') ? 'pushState' : 'replaceState'](null, '', `?${params}`)
+        return res
       } catch (e) {
         setStatus({ text: (e as Error).message, error: true })
       }
@@ -93,27 +125,94 @@ export default function App() {
     [],
   )
 
+  /** Show what the address bar asks for: a search (?q=azumarill&iv=0/15/15&cap=50), a ranking (?type=fire, ?league=great) or the start page. */
+  const showUrl = useCallback(
+    (d: Loaded) => {
+      const p = new URLSearchParams(location.search)
+      const type = p.get('type')?.toLowerCase() ?? ''
+      const q0 = p.get('q') ?? ''
+      const view = history.state as View | null // read first: the search clears it
+      setStatus({ text: '', error: false })
+      setQ(q0)
+      if (q0) {
+        const cap0 = Number(p.get('cap')) || DEFAULT_CAP
+        setIvText(p.get('iv') ?? '')
+        setCap(cap0)
+        search(d, q0, p.get('iv') ?? '', cap0, new Set(FORM_GROUPS), false)
+        if (view) {
+          setRegion(view.region)
+          setGroup(view.group)
+          setMode(view.mode)
+          history.replaceState(view, '')
+        }
+      } else {
+        setResult(null)
+        const at = p.get('at') ?? undefined
+        const lg = LEAGUE_KEYS.find((l) => l === p.get('league')?.toLowerCase())
+        setPage(TYPES.includes(type) ? { type, at } : lg ? { league: lg, at } : null)
+      }
+    },
+    [search],
+  )
+
+  useEffect(() => {
+    if (!data) return
+    const onPop = () => showUrl(data)
+    addEventListener('popstate', onPop)
+    return () => removeEventListener('popstate', onPop)
+  }, [data, showUrl])
+
+  useEffect(() => {
+    const title = attackType ? `Top ${capitalize(attackType)}-type raid attackers` : league ? `Top ${LEAGUE_PAGES[league].label} Pokémon` : ''
+    document.title = title ? `${title} · GO Tier Lookup` : 'GO Tier Lookup'
+  }, [attackType, league])
+
   useEffect(() => {
     Promise.all([
       loadJson<Snapshot>('all_rankings.json'),
       loadJson<IvData>('iv_data.json'),
       loadJson<MovesetData>('movesets.json').catch(() => null),
+      loadJson<PvpData>('pvp_movesets.json').catch(() => null),
     ])
-      .then(([snap, iv, movesets]) => {
-        const d = { snap, ranker: new IvRanker(iv), movesets }
+      .then(([snap, iv, movesets, pvp]) => {
+        const d = { snap, ranker: new IvRanker(iv), movesets, pvp }
         setData(d)
-        // run the search in the address bar (?q=azumarill&iv=0/15/15&cap=50)
-        const p = new URLSearchParams(location.search)
-        const q0 = p.get('q')
-        if (!q0) return
-        const cap0 = Number(p.get('cap')) || DEFAULT_CAP
-        setQ(q0)
-        setIvText(p.get('iv') ?? '')
-        setCap(cap0)
-        search(d, q0, p.get('iv') ?? '', cap0, new Set(FORM_GROUPS), false)
+        showUrl(d)
       })
       .catch((e: Error) => setLoadError(e.message))
-  }, [search])
+  }, [showUrl])
+
+  const go = (url: string) => {
+    if (result) history.replaceState({ region, group, mode } satisfies View, '') // for Back
+    history.pushState(null, '', url)
+    scrollTo(0, 0)
+    if (data) showUrl(data)
+  }
+  /** Open a ranking page, at the Pokémon `slug` if there is one. */
+  const openRanking = (url: string, slug?: string) => {
+    // a link to a Pokémon's ranking has to show it
+    const form = slug && boostedForm(slug)
+    if (form) setHiddenForms((h) => new Set([...h].filter((x) => x !== form)))
+    go(url)
+  }
+  const openType = (type: string, slug?: string) => openRanking(typeUrl(type, slug), slug)
+  const openLeague = (l: League) => openRanking(leagueUrl(l))
+  /** Open a Pokémon from a ranking page, on the region and form that was clicked. */
+  const openPokemon = (slug: string, name: string) => {
+    if (!data) return
+    const all = new Set<string>(FORM_GROUPS)
+    setQ(name)
+    setForms(all)
+    const res = search(data, name, ivText, cap, all, false)
+    for (const r of res ? rankingsByRegion(res) : [])
+      for (const [form, { rows }] of r.forms)
+        if (rows.some((x) => x.slug === slug)) {
+          setRegion(r.region)
+          setGroup(form)
+          history.replaceState({ region: r.region, group: form, mode: '' } satisfies View, '')
+        }
+    scrollTo(0, 0)
+  }
 
   const byRegions = useMemo(() => (result ? rankingsByRegion(result) : []), [result])
   // until one is picked, show the region of the Pokémon that was searched for
@@ -162,7 +261,7 @@ export default function App() {
     for (const p of data?.snap.per_pokemon ?? []) {
       const best = new Map<string, TypeRank>()
       for (const r of p.rankings) {
-        const type = /^(\w+)-type$/i.exec(r.mode)?.[1].toLowerCase()
+        const type = typeOfMode(r.mode)
         if (type && !best.has(type)) best.set(type, { type, tier: r.tier, rank: r.rank })
       }
       m.set(p.slug, [...best.values()])
@@ -173,7 +272,7 @@ export default function App() {
     const m = new Map<string, ListRow[]>()
     for (const p of data?.snap.per_pokemon ?? [])
       for (const r of p.rankings) {
-        const type = /^(\w+)-type$/i.exec(r.mode)?.[1].toLowerCase()
+        const type = typeOfMode(r.mode)
         if (!type) continue
         const rows = m.get(type) ?? m.set(type, []).get(type)!
         if (!rows.some((x) => x.slug === p.slug)) rows.push({ slug: p.slug, tier: r.tier, rank: r.rank })
@@ -187,8 +286,27 @@ export default function App() {
 
   return (
     <>
+      <header className="navbar">
+        <div className="navbar-in">
+          <h1>
+            <a href="./" onClick={inApp(() => go('./'))}>
+              GO Tier Lookup
+            </a>
+          </h1>
+          <nav aria-label="Main">
+            <a href="./" aria-current={page ? undefined : 'page'} onClick={inApp(() => go('./'))}>
+              Pokémon
+            </a>
+            <a href={typeUrl(TYPES[0])} aria-current={attackType ? 'page' : undefined} onClick={inApp(() => openType(TYPES[0]))}>
+              Raid rankings
+            </a>
+            <a href={leagueUrl(LEAGUE_KEYS[0])} aria-current={league ? 'page' : undefined} onClick={inApp(() => openLeague(LEAGUE_KEYS[0]))}>
+              PvP rankings
+            </a>
+          </nav>
+        </div>
+      </header>
       <main>
-        <h1>GO Tier Lookup</h1>
 
         <div className="card">
           <form
@@ -257,6 +375,45 @@ export default function App() {
           {loadError || status.text || (!data ? 'Loading data…' : '')}
         </p>
 
+        {data && !result && (
+          <div className="card">
+            {!league && (
+              <>
+                <h2>Top raid attackers by type</h2>
+                <TypeNav active={attackType} onType={(t) => openType(t)} />
+              </>
+            )}
+            {!attackType && (
+              <>
+                <h2>Top PvP Pokémon by league</h2>
+                <LeagueNav active={league} onLeague={openLeague} />
+              </>
+            )}
+          </div>
+        )}
+        {data && attackType && (
+          <TypeAttackers
+            type={attackType}
+            focus={page.at}
+            hidden={hiddenForms}
+            onHidden={setHiddenForms}
+            snap={data.snap}
+            movesets={data.movesets}
+            onPokemon={openPokemon}
+          />
+        )}
+        {data && league && (
+          <LeagueRankings
+            league={league}
+            focus={page.at}
+            hidden={hiddenForms}
+            onHidden={setHiddenForms}
+            snap={data.snap}
+            pvp={data.pvp}
+            onPokemon={openPokemon}
+          />
+        )}
+
         {result && (
           <div>
             <div className="card">
@@ -309,6 +466,7 @@ export default function App() {
                 onIv={openIv}
                 onMoves={openMoves}
                 hasMoves={hasMoves}
+                onRanking={openRanking}
               />
             </div>
 
@@ -347,6 +505,7 @@ export default function App() {
                           data={data.movesets!}
                           ranked={rankedTypes.get(m.slug) ?? []}
                           lists={typeLists}
+                          onType={openType}
                           openNonce={moveReq.slug === m.slug ? moveReq.nonce : 0}
                           preset={moveReq.slug === m.slug ? moveReq.type : undefined}
                         />

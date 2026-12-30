@@ -23,7 +23,27 @@ describe('regional sprites', () => {
     expect(spriteId(105, '105-Alola')).toBe(10115)
     expect(spriteId(555, '555-Galarian_Standard')).toBe(10177)
     expect(spriteId(724, '724-Hisuian')).toBe(10244)
-    expect(spriteId(6, '6-Mega_X')).toBe(6)
+    expect(spriteId(6, '6-Gigantamax')).toBe(6)
+  })
+})
+
+describe('Mega and Primal sprites', () => {
+  it('has separate art for every one, from its slug and from its name', () => {
+    const forms = snap.per_pokemon.filter((p) => p.group === 'mega' || p.group === 'primal')
+    expect(forms.length).toBeGreaterThan(50)
+    for (const p of forms) {
+      expect(spriteId(p.dex, p.slug), p.slug).toBeGreaterThan(10000)
+      expect(spriteId(p.dex, p.name), p.name).toBe(spriteId(p.dex, p.slug))
+    }
+    expect(new Set(forms.map((p) => spriteId(p.dex, p.slug))).size).toBe(forms.length)
+  })
+  it('picks the right ids', () => {
+    expect(spriteId(6, '6-Mega_X')).toBe(10034)
+    expect(spriteId(6, 'Charizard (Mega Y)')).toBe(10035)
+    expect(spriteId(445, '445-Mega_Z')).toBe(10309)
+    expect(spriteId(382, '382-Primal')).toBe(10077)
+    expect(spriteId(655, '655-Mega')).toBe(10293)
+    expect(spriteId(154, '154-Shadow')).toBe(154) // Meganium isn't a Mega
   })
 })
 
