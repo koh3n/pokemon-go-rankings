@@ -43,7 +43,8 @@ export interface Pick {
   chargedType: string
   fastLegacy: boolean
   chargedLegacy: boolean
-  edps: number
+  dps: number
+  edps: number // DPS less the time lost to fainting
 }
 
 export interface TierResult {
@@ -116,6 +117,7 @@ export function tierView(data: MovesetData, slug: string, featuredType: string, 
         chargedType: r.c.type,
         fastLegacy: r.f.legacy,
         chargedLegacy: r.c.legacy,
+        dps: r.dps,
         edps: r.dps * e.f,
       })),
     }
@@ -163,6 +165,8 @@ const SUPER_EFFECTIVE: Record<string, string[]> = {
   steel: ['ice', 'rock', 'fairy'],
   fairy: ['fighting', 'dragon', 'dark'],
 }
+
+export const TYPES = Object.keys(SUPER_EFFECTIVE)
 
 export const superEffectiveAgainst = (type: string): string[] => SUPER_EFFECTIVE[type] ?? []
 

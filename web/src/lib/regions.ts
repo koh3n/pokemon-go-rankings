@@ -1,4 +1,4 @@
-// Regional forms: which region a Pokémon belongs to and the PokeAPI sprite that shows it.
+// Regional forms: which region a Pokémon belongs to. Also the PokeAPI sprite of every form that has its own.
 import { byTier, splitSlug, type EvoNode, type RankRow, type SnapshotPokemon, type TierResult } from './tiers'
 
 export const ORIGINAL = 'Original'
@@ -23,8 +23,31 @@ const runs: [string, number, number[]][] = [
 ]
 const SPRITE_IDS = new Map(runs.flatMap(([region, first, dexes]) => dexes.map((dex, i) => [`${region}|${dex}`, first + i] as const)))
 
+// Megas and Primals the same way: first sprite id, then the Pokédex numbers (with X, Y or Z where there are several)
+const megaRuns: [number, string][] = [
+  [10033, '3 6X 6Y 9 65 94 115 127 130 142 150X 150Y 181 212 214 229 248 257 282 303 306 308 310 354 359 445 448 460'],
+  [10062, '380 381 260 254 302 334 475 531 319 80 208 18 362 719 376 382 383 384'],
+  [10087, '323 428 373 15'],
+  [10278, '36 71 121 149 154 160 227 478 500 530 545 560 604 609 652 655 658 668 670 687 689 691 701 718 780 870 26X 26Y 358 359Z 398 445Z 448Z 485 491 623 678 740 768 801'],
+  [10319, '807 952 970'],
+  [10325, '998'],
+]
+const MEGA_IDS = new Map(megaRuns.flatMap(([first, keys]) => keys.split(' ').map((key, i) => [key, first + i] as const)))
+
+/** Sprite id of a Mega or Primal, from its slug ("6-Mega_X") or name ("Mega Charizard X"); undefined for other forms. */
+function megaSpriteId(dex: number, form: string): number | undefined {
+  const words = form.toLowerCase().split(/[^a-z0-9]+/)
+  if (!words.includes('mega') && !words.includes('primal')) return undefined
+  if (dex === 801 && words.includes('original')) return 10318
+  if (dex === 978) return words.includes('droopy') ? 10323 : words.includes('stretchy') ? 10324 : 10322
+  const variant = words.find((w) => /^[xyz]$/.test(w))?.toUpperCase() ?? ''
+  return MEGA_IDS.get(`${dex}${variant}`)
+}
+
 /** Sprite id for a Pokédex number and the form's slug or name. Forms without art of their own use the Pokédex number. */
 export function spriteId(dex: number, form: string): number {
+  const mega = megaSpriteId(dex, form)
+  if (mega) return mega
   const region = regionOf(form)
   if (!region) return dex
   if (dex === 128) return /blaze/i.test(form) ? 10251 : /aqua/i.test(form) ? 10252 : 10250

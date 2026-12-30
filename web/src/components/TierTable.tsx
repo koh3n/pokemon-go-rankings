@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
 import { modeLabel, pctClass } from '../lib/format'
+import { rankingUrl } from '../lib/leagues'
+import { inApp } from '../lib/links'
 import type { FormRankings } from '../lib/regions'
 import { BASE } from '../lib/tiers'
 import { ExtraLinks } from './ExtraLinks'
@@ -16,6 +18,7 @@ export function TierTable({
   onIv,
   onMoves,
   hasMoves,
+  onRanking,
 }: {
   rankings: FormRankings | undefined
   scope: string // changes with the search, region or form: back to the first page
@@ -25,6 +28,7 @@ export function TierTable({
   onIv: (name: string) => void
   onMoves?: (slug: string, name: string, type?: string) => void
   hasMoves?: (slug: string) => boolean
+  onRanking: (url: string, slug: string) => void
 }) {
   const all = useMemo(() => rankings?.rows ?? [], [rankings])
   const modes = useMemo(() => [...new Set(all.map((r) => r.mode))], [all])
@@ -75,7 +79,9 @@ export function TierTable({
             </tr>
           </thead>
           <tbody>
-            {shown.map((r, i) => (
+            {shown.map((r, i) => {
+              const url = r.rank == null ? undefined : rankingUrl(r.mode, r.slug)
+              return (
               <tr key={`${r.slug}|${r.mode}`}>
                 <td className="num">{page * PAGE_SIZE + i + 1}</td>
                 <td>
@@ -93,7 +99,20 @@ export function TierTable({
                     onMoves={onMoves && hasMoves?.(r.slug) ? () => onMoves(r.slug, r.pokemon, /^(\w+)-type$/i.exec(r.mode)?.[1].toLowerCase()) : undefined}
                   />
                 </td>
-                <td>{modeLabel(r.mode)}</td>
+                <td>
+                  {url ? (
+                    <a
+                      className="rank-link"
+                      href={url}
+                      title={`See ${r.pokemon} in the ${modeLabel(r.mode)} ranking`}
+                      onClick={inApp(() => onRanking(url, r.slug))}
+                    >
+                      {modeLabel(r.mode)}
+                    </a>
+                  ) : (
+                    modeLabel(r.mode)
+                  )}
+                </td>
                 <td>
                   <span className={`badge tier-${r.tier[0].toLowerCase()}`}>{r.tier}</span>
                 </td>
@@ -110,7 +129,8 @@ export function TierTable({
                     <td className="dim"></td>
                   ))}
               </tr>
-            ))}
+              )
+            })}
           </tbody>
         </table>
 </div>

@@ -35,6 +35,8 @@ first; see the top of `scripts/gen_fixtures.py`.
 - `src/lib/tiers.ts` – tier rankings and evolution tree from the snapshot
 - `src/lib/search.ts` – the search box: name resolution, IV ranks on ranking rows
 - `src/lib/movesets.ts` – best raid moveset per boss-weakness tier (port of `src/moveset_model.py`)
+- `src/lib/attackers.ts` – the top raid attackers page of each type
+- `src/lib/leagues.ts` – the PvP rankings page of each league
 - `src/components/`, `src/App.tsx` – the UI
 
 ## Credits
