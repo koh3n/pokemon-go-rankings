@@ -7,12 +7,14 @@ import { RegionGroups } from './components/RegionGroups'
 import { Sprite } from './components/Sprite'
 import { LeagueNav, LeagueRankings } from './components/LeagueRankings'
 import { TierTable } from './components/TierTable'
-import { TypeAttackers, TypeNav } from './components/TypeAttackers'
+import { MaxAttackers } from './components/MaxAttackers'
+import { BattleTabs, TypeAttackers, TypeNav } from './components/TypeAttackers'
 import { boostedForm, typeOfMode, typeUrl, type Boosted } from './lib/attackers'
 import { capitalize } from './lib/format'
 import { DEFAULT_CAP, IvRanker, LEVEL_CAPS, type IvData } from './lib/ivrank'
 import { inApp } from './lib/links'
 import { LEAGUE_KEYS, LEAGUE_PAGES, leagueUrl, type League, type PvpData } from './lib/leagues'
+import { maxUrl } from './lib/maxattackers'
 import { TYPES, type MovesetData } from './lib/movesets'
 import { parseIvs, runSearch, type SearchResult } from './lib/search'
 import { trackSearch } from './lib/track'
@@ -40,9 +42,10 @@ interface View {
   mode: string
 }
 
-/** A ranking page: a raid type or a PvP league, and the slug of the Pokémon to point out on it. */
+/** A ranking page: a raid or Max Battle type or a PvP league, and the slug of the Pokémon to point out on it. */
 interface Page {
   type?: string
+  max?: boolean // the type's Max Battle page instead of the raid one
   league?: League
   at?: string
 }
@@ -79,6 +82,7 @@ export default function App() {
   const [result, setResult] = useState<SearchResult | null>(null)
   const [page, setPage] = useState<Page | null>(null) // the ranking page that is open
   const attackType = page?.type
+  const isMax = !!page?.max
   const league = page?.league
   const [hiddenForms, setHiddenForms] = useState<ReadonlySet<Boosted>>(new Set()) // left out of the ranking pages
   const [region, setRegion] = useState<string | null>(null)
@@ -116,7 +120,7 @@ export default function App() {
         if (ivs) Object.entries({ iv: ivs.join('/'), cap: String(capValue) }).forEach(([k, v]) => params.set(k, v))
         // coming from a ranking page, keep that page in the history so Back returns to it
         const now = new URLSearchParams(location.search)
-        history[now.has('type') || now.has('league') ? 'pushState' : 'replaceState'](null, '', `?${params}`)
+        history[['type', 'max', 'league'].some((k) => now.has(k)) ? 'pushState' : 'replaceState'](null, '', `?${params}`)
         return res
       } catch (e) {
         setStatus({ text: (e as Error).message, error: true })
@@ -125,11 +129,12 @@ export default function App() {
     [],
   )
 
-  /** Show what the address bar asks for: a search (?q=azumarill&iv=0/15/15&cap=50), a ranking (?type=fire, ?league=great) or the start page. */
+  /** Show what the address bar asks for: a search (?q=azumarill&iv=0/15/15&cap=50), a ranking (?type=fire, ?max=fire, ?league=great) or the start page. */
   const showUrl = useCallback(
     (d: Loaded) => {
       const p = new URLSearchParams(location.search)
-      const type = p.get('type')?.toLowerCase() ?? ''
+      const max = p.has('max')
+      const type = p.get(max ? 'max' : 'type')?.toLowerCase() ?? ''
       const q0 = p.get('q') ?? ''
       const view = history.state as View | null // read first: the search clears it
       setStatus({ text: '', error: false })
@@ -149,7 +154,7 @@ export default function App() {
         setResult(null)
         const at = p.get('at') ?? undefined
         const lg = LEAGUE_KEYS.find((l) => l === p.get('league')?.toLowerCase())
-        setPage(TYPES.includes(type) ? { type, at } : lg ? { league: lg, at } : null)
+        setPage(TYPES.includes(type) ? { type, max, at } : lg ? { league: lg, at } : null)
       }
     },
     [search],
@@ -163,9 +168,9 @@ export default function App() {
   }, [data, showUrl])
 
   useEffect(() => {
-    const title = attackType ? `Top ${capitalize(attackType)}-type raid attackers` : league ? `Top ${LEAGUE_PAGES[league].label} Pokémon` : ''
+    const title = attackType ? `Top ${capitalize(attackType)}-type ${isMax ? 'Max Battle' : 'raid'} attackers` : league ? `Top ${LEAGUE_PAGES[league].label} Pokémon` : ''
     document.title = title ? `${title} · GO Tier Lookup` : 'GO Tier Lookup'
-  }, [attackType, league])
+  }, [attackType, isMax, league])
 
   useEffect(() => {
     Promise.all([
@@ -196,6 +201,7 @@ export default function App() {
     go(url)
   }
   const openType = (type: string, slug?: string) => openRanking(typeUrl(type, slug), slug)
+  const openMax = (type: string) => openRanking(maxUrl(type))
   const openLeague = (l: League) => openRanking(leagueUrl(l))
   /** Open a Pokémon from a ranking page, on the region and form that was clicked. */
   const openPokemon = (slug: string, name: string) => {
@@ -379,8 +385,15 @@ export default function App() {
           <div className="card">
             {!league && (
               <>
-                <h2>Top raid attackers by type</h2>
-                <TypeNav active={attackType} onType={(t) => openType(t)} />
+                {attackType && <BattleTabs type={attackType} max={isMax} onGo={(t, max) => (max ? openMax(t) : openType(t))} />}
+                <h2>Top {isMax ? 'Max Battle' : 'raid'} attackers by type</h2>
+                <TypeNav active={attackType} max={isMax} onType={(t) => (isMax ? openMax(t) : openType(t))} />
+              </>
+            )}
+            {!page && (
+              <>
+                <h2>Top Max Battle attackers by type</h2>
+                <TypeNav max onType={openMax} />
               </>
             )}
             {!attackType && (
@@ -391,7 +404,18 @@ export default function App() {
             )}
           </div>
         )}
-        {data && attackType && (
+        {data && attackType && isMax && (
+          <MaxAttackers
+            type={attackType}
+            focus={page.at}
+            hidden={hiddenForms}
+            onHidden={setHiddenForms}
+            snap={data.snap}
+            movesets={data.movesets}
+            onPokemon={openPokemon}
+          />
+        )}
+        {data && attackType && !isMax && (
           <TypeAttackers
             type={attackType}
             focus={page.at}

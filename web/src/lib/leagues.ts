@@ -1,5 +1,6 @@
 // The PvP rankings pages: PvPoke's top Pokémon in each main league, with the recommended moveset.
 import { typeOfMode, typeUrl } from './attackers'
+import { maxUrl, typeOfMaxMode } from './maxattackers'
 import type { Snapshot } from './tiers'
 
 export const LEAGUE_TOP = 100
@@ -36,10 +37,12 @@ export interface LeagueRow {
 /** Address of a league's page, optionally at one Pokémon's row. */
 export const leagueUrl = (league: League, slug?: string) => `?${new URLSearchParams(slug ? { league, at: slug } : { league })}`
 
-/** Address of the page that has a mode's ranking (a raid type or a main league), at the Pokémon's row. */
+/** Address of the page that has a mode's ranking (a raid or Max Battle type, or a main league), at the Pokémon's row. */
 export function rankingUrl(mode: string, slug: string): string | undefined {
   const type = typeOfMode(mode)
   if (type) return typeUrl(type, slug)
+  const max = typeOfMaxMode(mode)
+  if (max) return maxUrl(max, slug)
   const league = LEAGUE_KEYS.find((l) => LEAGUE_PAGES[l].mode === mode)
   return league && leagueUrl(league, slug)
 }

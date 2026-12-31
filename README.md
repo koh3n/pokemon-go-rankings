@@ -9,6 +9,7 @@ Look up Pokémon GO tier rankings (from [GO Hub](https://db.pokemongohub.net); t
 - PvE (raid attacker) IV rank
 - Evolution tree with forms
 - Top raid attackers for each of the 18 types, with their best movesets (`?type=fire`) and filters for Megas and Shadows
+- Top Max Battle (Dynamax and Gigantamax) attackers for each type, with their Max Moves (`?max=fire`)
 - Top 100 of the Great, Ultra and Master League with PvPoke's movesets (`?league=great`)
 - Best PvE movesets vs neutral or type-weak bosses
 - All 4096 IV spreads per league and for raids, with your IVs highlighted and an IV finder

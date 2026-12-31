@@ -7,14 +7,18 @@ export const TOP = 50 // the snapshot only keeps a type's off-type attackers dow
 /** The type of a raid list's mode ("Rock-type" -> rock), or undefined for any other mode, Max Attacker lists included. */
 export const typeOfMode = (mode: string): string | undefined => /^(\w+)-type$/i.exec(mode)?.[1].toLowerCase()
 
-/** The forms the type pages can leave out. */
-export const BOOSTED = { mega: 'Mega / Primal', shadow: 'Shadow' } as const
+/** The forms the ranking pages can leave out. */
+export const BOOSTED = { mega: 'Mega / Primal', shadow: 'Shadow', dynamax: 'Dynamax', gigantamax: 'Gigantamax' } as const
 export type Boosted = keyof typeof BOOSTED
+/** The forms to filter in raids and PvP. */
+export const RAID_FORMS: Boosted[] = ['mega', 'shadow']
 
-/** Whether a slug is a Mega (or Primal) or a Shadow. The snapshot's groups don't say: "555-Standard_Shadow" is in "other". */
+/** Which of those forms a slug is: a Mega (or Primal), a Shadow, a Dynamax or a Gigantamax. The snapshot's groups don't say: "555-Standard_Shadow" is in "other". */
 export function boostedForm(slug: string): Boosted | null {
   const tag = splitSlug(slug)[1]?.toLowerCase() ?? ''
   if (/^(mega|primal)(_|$)/.test(tag)) return 'mega'
+  const max = /^(dynamax|gigantamax)(_|$)/.exec(tag)
+  if (max) return max[1] as Boosted
   return /(^|_)shadow(_|$)/.test(tag) && tag !== 'shadow_rider' ? 'shadow' : null // Calyrex's Shadow Rider isn't a Shadow
 }
 

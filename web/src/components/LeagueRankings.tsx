@@ -1,5 +1,5 @@
 import { Fragment, useMemo } from 'react'
-import { isVisible, type Boosted } from '../lib/attackers'
+import { RAID_FORMS, isVisible, type Boosted } from '../lib/attackers'
 import { LEAGUE_KEYS, LEAGUE_PAGES, LEAGUE_TOP, leagueUrl, topOfLeague, type League, type PvpData, type PvpMove } from '../lib/leagues'
 import { inApp } from '../lib/links'
 import type { Snapshot } from '../lib/tiers'
@@ -71,7 +71,7 @@ export function LeagueRankings({
 }) {
   const top = useMemo(() => topOfLeague(snap, pvp, league, focus), [snap, pvp, league, focus])
   const rows = top.filter((r) => isVisible(r.slug, hidden))
-  const filtered = hidden.size > 0
+  const filtered = RAID_FORMS.some((f) => hidden.has(f))
   const { label, limit } = LEAGUE_PAGES[league]
   return (
     <div className="card attackers">

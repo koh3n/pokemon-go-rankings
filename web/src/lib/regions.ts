@@ -44,10 +44,15 @@ function megaSpriteId(dex: number, form: string): number | undefined {
   return MEGA_IDS.get(`${dex}${variant}`)
 }
 
+// Gigantamax forms, in PokeAPI's order
+const GMAX_DEX = '3 6 9 12 25 52 68 94 99 131 133 143 569 809 812 815 818 823 826 834 839 841 842 844 849 851 858 861 869 879 884 892'
+const GMAX_IDS = new Map(GMAX_DEX.split(' ').map((dex, i) => [Number(dex), 10195 + i] as const))
+
 /** Sprite id for a Pokédex number and the form's slug or name. Forms without art of their own use the Pokédex number. */
 export function spriteId(dex: number, form: string): number {
   const mega = megaSpriteId(dex, form)
   if (mega) return mega
+  if (/gigantamax/i.test(form)) return dex === 892 && /rapid/i.test(form) ? 10227 : (GMAX_IDS.get(dex) ?? dex)
   const region = regionOf(form)
   if (!region) return dex
   if (dex === 128) return /blaze/i.test(form) ? 10251 : /aqua/i.test(form) ? 10252 : 10250
