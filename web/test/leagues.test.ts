@@ -33,6 +33,6 @@ describe('PvP rankings', () => {
     expect(rankingUrl(GREAT, '195')).toBe('?league=great&at=195')
     expect(rankingUrl('Fire-type', '6-Shadow')).toBe('?type=fire&at=6-Shadow')
     expect(rankingUrl('Little Cup', '4')).toBeUndefined()
-    expect(rankingUrl('Fire-type Max Attacker', '6')).toBeUndefined()
+    expect(rankingUrl('Fire-type Max Attacker', '6-Dynamax')).toBe('?max=fire&at=6-Dynamax')
   })
 })

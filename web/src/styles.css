@@ -31,7 +31,8 @@ button:disabled{opacity:.55;cursor:wait}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .tab{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);
   font-size:13px;cursor:pointer}
-.tab[aria-selected=true]{background:var(--accent);color:var(--accent-text);border-color:var(--accent);font-weight:600}
+a.tab{color:var(--text);text-decoration:none}
+.tab[aria-selected=true],.tab[aria-current]{background:var(--accent);color:var(--accent-text);border-color:var(--accent);font-weight:600}
 .tab small{opacity:.75;margin-left:4px}
 .toolbar{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
 select{padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit}
@@ -173,6 +174,7 @@ details.ivsec{scroll-margin-top:100px}
 .attackers .dps{font-variant-numeric:tabular-nums;white-space:nowrap}
 .attackers .dps small{color:var(--muted);margin-left:4px}
 .attackers .charged-mv{white-space:nowrap}
+.attackers .from{color:var(--muted)}
 .attackers .limit{margin:0 0 10px}
 .leagues{grid-template-columns:repeat(3,minmax(0,1fr))}
 .leagues .type-link{justify-content:center;text-align:center}
@@ -181,7 +183,7 @@ details.ivsec{scroll-margin-top:100px}
 @media (max-width:560px){ /* the moveset goes under the name instead of off the screen */
   .attackers thead{display:none}
   .attackers table,.attackers tbody{display:block}
-  .attackers tr{display:grid;grid-template-columns:38px 1fr auto;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+  .attackers tr{display:grid;grid-template-columns:38px 1fr auto;column-gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
   .attackers td{padding:0;border:0}
   .attackers tr.focused{box-shadow:none}
   .attackers td:nth-child(n+4){grid-column:2/-1;font-size:13px}

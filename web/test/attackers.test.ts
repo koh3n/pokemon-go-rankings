@@ -42,7 +42,11 @@ describe('top raid attackers by type', () => {
   it('tells Megas and Shadows apart from other forms', () => {
     for (const s of ['6-Mega_Y', '655-Mega', '382-Primal']) expect(boostedForm(s)).toBe('mega')
     for (const s of ['6-Shadow', '38-Alola_Shadow', '555-Standard_Shadow']) expect(boostedForm(s)).toBe('shadow')
-    for (const s of ['6', '802', '898-Shadow_Rider', '888-Crowned_Sword', '6-Gigantamax']) expect(boostedForm(s)).toBeNull()
+    for (const s of ['6', '802', '898-Shadow_Rider', '888-Crowned_Sword', '890']) expect(boostedForm(s)).toBeNull()
+  })
+  it('tells Dynamax and Gigantamax apart', () => {
+    expect(boostedForm('28-Dynamax_Alola')).toBe('dynamax')
+    expect(boostedForm('6-Gigantamax')).toBe('gigantamax')
   })
   it('always lists the Pokémon that was linked to, in its place', () => {
     const names = (slug: string) => topAttackers(snap, movesets, 'ghost', slug).rows.map((r) => r.name)

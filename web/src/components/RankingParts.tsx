@@ -1,15 +1,38 @@
-// What the raid and PvP ranking pages have in common.
+// What the raid, Max Battle and PvP ranking pages have in common.
 import { useEffect, useRef } from 'react'
-import { BOOSTED, type Boosted } from '../lib/attackers'
+import { BOOSTED, RAID_FORMS, type Boosted } from '../lib/attackers'
+import { capitalize } from '../lib/format'
 import { inApp } from '../lib/links'
+import { superEffectiveAgainst } from '../lib/movesets'
 import { Sprite } from './Sprite'
+import { TypeIcon } from './TypeIcon'
 
-/** Checkboxes that leave Megas or Shadows out of the list. */
-export function FormFilter({ hidden, onHidden }: { hidden: ReadonlySet<Boosted>; onHidden: (hidden: Set<Boosted>) => void }) {
+/** "Super effective against ..." for an attacking type. */
+export function SuperEffective({ type }: { type: string }) {
+  const against = superEffectiveAgainst(type)
+  return (
+    <div className="se">
+      <span>Super effective against</span>
+      {against.length ? (
+        against.map((t) => (
+          <span key={t} className="chip se-chip">
+            <TypeIcon type={t} />
+            {capitalize(t)}
+          </span>
+        ))
+      ) : (
+        <span className="chip se-chip">nothing</span>
+      )}
+    </div>
+  )
+}
+
+/** Checkboxes that leave forms out of the list. */
+export function FormFilter({ forms = RAID_FORMS, hidden, onHidden }: { forms?: Boosted[]; hidden: ReadonlySet<Boosted>; onHidden: (hidden: Set<Boosted>) => void }) {
   return (
     <div className="forms">
       <span>Include:</span>
-      {(Object.keys(BOOSTED) as Boosted[]).map((form) => (
+      {forms.map((form) => (
         <label key={form}>
           <input
             type="checkbox"

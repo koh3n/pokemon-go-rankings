@@ -1,19 +1,33 @@
 import { useMemo } from 'react'
-import { TOP, isVisible, topAttackers, typeUrl, type Boosted } from '../lib/attackers'
+import { RAID_FORMS, TOP, isVisible, topAttackers, typeUrl, type Boosted } from '../lib/attackers'
 import { capitalize } from '../lib/format'
 import { inApp } from '../lib/links'
-import { TYPES, superEffectiveAgainst, type MovesetData } from '../lib/movesets'
+import { maxUrl } from '../lib/maxattackers'
+import { TYPES, type MovesetData } from '../lib/movesets'
 import type { Snapshot } from '../lib/tiers'
 import { Moves } from './MovesetSection'
-import { FormFilter, RankRow } from './RankingParts'
+import { FormFilter, RankRow, SuperEffective } from './RankingParts'
 import { TypeIcon } from './TypeIcon'
 
-/** Links to the page of every type. */
-export function TypeNav({ active, onType }: { active?: string; onType: (type: string) => void }) {
+/** Switches between a type's raid and Max Battle pages. */
+export function BattleTabs({ type, max, onGo }: { type: string; max: boolean; onGo: (type: string, max: boolean) => void }) {
   return (
-    <nav className="types" aria-label="Raid attackers by type">
+    <nav className="tabs" aria-label="Battle">
+      {[false, true].map((m) => (
+        <a key={String(m)} className="tab" href={(m ? maxUrl : typeUrl)(type)} aria-current={m === max ? 'page' : undefined} onClick={inApp(() => onGo(type, m))}>
+          {m ? 'Max Battles' : 'Raids'}
+        </a>
+      ))}
+    </nav>
+  )
+}
+
+/** Links to the raid page (or, with `max`, the Max Battle page) of every type. */
+export function TypeNav({ active, max = false, onType }: { active?: string; max?: boolean; onType: (type: string) => void }) {
+  return (
+    <nav className="types" aria-label={max ? 'Max Battle attackers by type' : 'Raid attackers by type'}>
       {TYPES.map((t) => (
-        <a key={t} href={typeUrl(t)} className="type-link" aria-current={t === active ? 'page' : undefined} onClick={inApp(() => onType(t))}>
+        <a key={t} href={(max ? maxUrl : typeUrl)(t)} className="type-link" aria-current={t === active ? 'page' : undefined} onClick={inApp(() => onType(t))}>
           <TypeIcon type={t} />
           {capitalize(t)}
         </a>
@@ -42,25 +56,12 @@ export function TypeAttackers({
   const top = useMemo(() => topAttackers(snap, movesets, type, focus), [snap, movesets, type, focus])
   const rows = top.rows.filter((r) => isVisible(r.slug, hidden))
   const skipped = top.skipped.filter((r) => isVisible(r.slug, hidden))
-  const filtered = hidden.size > 0
-  const against = superEffectiveAgainst(type)
+  const filtered = RAID_FORMS.some((f) => hidden.has(f))
   const label = capitalize(type)
   return (
     <div className="card attackers">
       <h2>Top {label}-type raid attackers</h2>
-      <div className="se">
-        <span>Super effective against</span>
-        {against.length ? (
-          against.map((t) => (
-            <span key={t} className="chip se-chip">
-              <TypeIcon type={t} />
-              {capitalize(t)}
-            </span>
-          ))
-        ) : (
-          <span className="chip se-chip">nothing</span>
-        )}
-      </div>
+      <SuperEffective type={type} />
       <FormFilter hidden={hidden} onHidden={onHidden} />
       {rows.length === 0 ? (
         <div className="empty">No rankings to show.</div>

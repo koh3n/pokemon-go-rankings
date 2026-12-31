@@ -23,7 +23,11 @@ describe('regional sprites', () => {
     expect(spriteId(105, '105-Alola')).toBe(10115)
     expect(spriteId(555, '555-Galarian_Standard')).toBe(10177)
     expect(spriteId(724, '724-Hisuian')).toBe(10244)
-    expect(spriteId(6, '6-Gigantamax')).toBe(6)
+    expect(spriteId(6, '6-Dynamax')).toBe(6)
+    expect(spriteId(6, 'Gigantamax Charizard')).toBe(10196)
+    expect(spriteId(884, '884-Gigantamax')).toBe(10225)
+    expect(spriteId(892, '892-Gigantamax_Single_Strike')).toBe(10226)
+    expect(spriteId(892, '892-Gigantamax_Rapid_Strike')).toBe(10227)
   })
 })
 
